@@ -120,56 +120,26 @@
 
   /* Log icon */
   .logIcon{
-    width:22px;height:9px;border-radius:8px;
-    background:#8b5a2b;
-    position:relative;
-    transform: rotate(-10deg);
+    width:25px;height:15px;border-radius:9px;
+    background:repeating-linear-gradient(#a86e3e 0 2px,#66351e 2px 4px);
+    position:relative;transform:rotate(-12deg);
   }
   .logIcon:before{
-    content:"";
-    position:absolute;left:3px;top:2px;right:3px;height:2px;
-    background:rgba(0,0,0,.18);
-    border-radius:6px;
-  }
-  .logIcon:after{
-    content:"";
-    position:absolute;left:5px;bottom:2px;right:5px;height:2px;
-    background:rgba(255,255,255,.18);
-    border-radius:6px;
+    content:"";position:absolute;left:-1px;top:-1px;
+    width:13px;height:13px;border:2px solid #583224;border-radius:50%;
+    background:repeating-radial-gradient(#f8ca82 0 2px,#955432 2px 3px);
   }
 
   /* Oil icon */
   .oilIcon{
-    width:18px;height:22px;
-    position:relative;
-    transform: rotate(-8deg);
+    width:17px;height:17px;border-radius:75% 0 75% 75%;
+    background:radial-gradient(circle at 30% 35%,#ffedb8 5%,#ffab28 14%,#d7451e 39%,#391d31 70%);
+    transform:rotate(-45deg);
   }
-  .oilIcon:before{
-    content:"";
-    position:absolute;left:50%;top:2px;transform:translateX(-50%);
-    width:14px;height:14px;border-radius:50%;
-    background:#1d1f23;
-    box-shadow: inset 0 2px 0 rgba(255,255,255,.10);
-  }
-  .oilIcon:after{
-    content:"";
-    position:absolute;left:50%;top:0px;transform:translateX(-50%);
-    width:9px;height:14px;border-radius:10px 10px 12px 12px;
-    background:#1d1f23;
-  }
-
-  /* Rock icon */
   .rockIcon{
-    width:20px;height:16px;border-radius:10px 12px 9px 13px;
-    background:#6b7280;
-    box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.18);
-    transform: rotate(-10deg);
-    position:relative;
-  }
-  .rockIcon:after{
-    content:"";
-    position:absolute;left:5px;top:4px;width:6px;height:4px;border-radius:6px;
-    background:rgba(255,255,255,.20);
+    width:23px;height:22px;
+    clip-path:polygon(0 40%,24% 5%,70% 0,100% 33%,88% 83%,53% 100%,9% 84%);
+    background:conic-gradient(from -25deg at 40% 48%,#bdb6ae 0 25%,#716878 25% 45%,#393849 45% 70%,#807d87 70%);
   }
 
   /* Start / End overlays */
@@ -234,6 +204,12 @@
     .powerBtn{ width:34px; height:34px; }
     .btn{ padding:4px 8px; font-size:11px; }
   }
+
+  .overlay{background:linear-gradient(120deg,#0a1935c9,#20204073);overflow:auto}
+  .panel{margin:auto;background:linear-gradient(150deg,#192e48f7,#10172af7);border-color:#eac37a75;max-height:calc(100dvh - 76px);overflow:auto}
+  .title{font: bold 26px Georgia,serif;color:#ffdb92}
+  .startBtn{background:linear-gradient(#ffe6a4,#efb654);color:#312136;border:0;font-weight:800;border-radius:10px;cursor:pointer}
+  #pauseMenu .startRow{margin-top:12px}
 </style>
 </head>
 <body>
@@ -272,7 +248,7 @@
 </div>
 
 
-      <div class="btn" id="restart">Restart</div>
+      <button class="btn" id="pause" style="border:0">Pause</button>
     </div>
 
     <div class="powerStack">
@@ -294,6 +270,18 @@
   </div>
 </div>
 
+<div id="pauseMenu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"
+     style="display:none;background:rgba(5,7,11,.65)">
+  <div class="panel" style="max-width:410px">
+    <h2 class="title" id="pauseTitle">Game paused</h2>
+    <p class="sub" id="pauseStats"></p>
+    <div class="startRow">
+      <button class="startBtn" id="resume">Resume</button>
+      <button class="startBtn" id="restart" style="background:transparent;color:inherit">Restart</button>
+    </div>
+  </div>
+</div>
+
 <!-- START OVERLAY -->
 <div id="overlay" class="overlay">
   <div class="panel">
@@ -304,11 +292,11 @@
     <ul class="bullets">
       <li><b>Tap/click</b> anywhere to fire a volley (all living archers shoot).</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
-      <li>Earn <b>1/2/3 crowns</b> depending on how many arrows hit during that volley.</li>
-      <li><b>Log</b> (60s) kills enemies on the path. <b>Oil</b> (45s) burns enemies near the rightmost tower.</li>
+      <li>Earn <b>1/2/3 crowns</b> per volley based on hits.</li>
+      <li><b>Log</b> (60s) rolls from the front tower to the right edge, crushing enemies in its path. <b>Oil</b> (45s) burns enemies near the rightmost tower.</li>
       <li><b>Rocks</b> (30s) throws 3 rocks that land in the back 1/4 and kill on impact.</li>
       <li>Get <b>1.5× damage</b> after <b>3</b> consecutive <b>3-hit volleys</b>.</li>
-      <li><b>Keyboard:</b> Space/Enter fires, 1=Log, 2=Oil, 3=Rocks.</li>
+      <li><b>Keyboard:</b> Space/Enter fires, 1=Log, 2=Oil, 3=Rocks. P or Esc pauses.</li>
       <li><b>Drag</b> after tapping to adjust aim.</li>
     </ul>
     <div class="startRow">
@@ -448,7 +436,7 @@ function addScoreToLeaderboard(name, score){
     canvas.style.height = innerHeight+"px";
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
-  addEventListener("resize", resize, {passive:true});
+  addEventListener("resize", ()=>{ resize(); layout(); draw(); }, {passive:true});
   resize();
 
   // roundRect polyfill (Safari)
@@ -602,10 +590,9 @@ function addScoreToLeaderboard(name, score){
     logCooldown: 0,
     logActive: false,
     logX: 0,
-    logY: 0,
-    logW: 140,
-    logH: 26,
-    logV: 920,
+    logRadius: 24,
+    logDepth: 32,
+    logV: 0,
     logRot: 0,
 
     // Oil power
@@ -637,16 +624,15 @@ function addScoreToLeaderboard(name, score){
     const thinW = Math.max(28, Math.floor(W*0.022));
     for(const t of G.towers) t.w = thinW;
 
-    G.towers[0].x = Math.floor(W*0.07);
-    G.towers[1].x = Math.floor(W*0.13);
-    G.towers[2].x = Math.floor(W*0.19);
+    const spacing = Math.max(40, W*.06);
+    G.towers.forEach((tower,i)=>{ tower.x = Math.floor(W*.07+i*spacing); });
 
     for(const t of G.towers) t.baseY = G.groundY;
-    G.towers[0].maxH = 255;
-    G.towers[1].maxH = 205;
-    G.towers[2].maxH = 165;
+    const scale = clamp((G.groundY-124)/255,0.35,1);
+    G.towers[0].maxH = 255*scale;
+    G.towers[1].maxH = 205*scale;
+    G.towers[2].maxH = 165*scale;
 
-    G.logY = G.groundY - 10;
     G.oilY = G.groundY - 2;
 
     if(!G.aimActive){
@@ -795,7 +781,6 @@ function makeArcher(towerIndex){
     G.wave = 1;
     G.crowns = 0;
     G.gameOver = false;
-    G.started = true;
 
     G.enemies.length = 0;
     G.arrows.length = 0;
@@ -817,7 +802,7 @@ function makeArcher(towerIndex){
 
     G.logCooldown = 0;
     G.logActive = false;
-    G.logX = innerWidth + 200;
+    G.logX = 0;
     G.logRot = 0;
 
     G.oilCooldown = 0;
@@ -880,80 +865,6 @@ function showEndScreen(){
 
 
   // ===== Gear =====
-  function drawHelmet(x,y,scale){
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.fillStyle = "#7b8390";
-    ctx.beginPath();
-    ctx.arc(0,0,7*scale,Math.PI,Math.PI*2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.18)";
-    ctx.beginPath();
-    ctx.arc(-2*scale,-1*scale,3*scale,0,Math.PI*2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,.25)";
-    ctx.lineWidth = 1.5*scale;
-    ctx.beginPath();
-    ctx.arc(0,0,7*scale,Math.PI,Math.PI*2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawBreastplate(x,y,scale){
-    ctx.save();
-    ctx.translate(x,y);
-
-    ctx.fillStyle = "rgba(0,0,0,.18)";
-    ctx.beginPath();
-    ctx.roundRect(-9*scale, -1*scale, 18*scale, 18*scale, 5*scale);
-    ctx.fill();
-
-    const grad = ctx.createLinearGradient(0,-8*scale,0,16*scale);
-    grad.addColorStop(0,"#8a93a2");
-    grad.addColorStop(1,"#646c7a");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(-9*scale, -2*scale, 18*scale, 18*scale, 6*scale);
-    ctx.fill();
-
-    ctx.strokeStyle = "rgba(255,255,255,.14)";
-    ctx.lineWidth = 2*scale;
-    ctx.beginPath();
-    ctx.moveTo(0, -1*scale);
-    ctx.lineTo(0, 15*scale);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(0,0,0,.28)";
-    ctx.lineWidth = 2*scale;
-    ctx.beginPath();
-    ctx.roundRect(-9*scale, -2*scale, 18*scale, 18*scale, 6*scale);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#3b2a16";
-    ctx.lineWidth = 2*scale;
-    ctx.beginPath();
-    ctx.moveTo(-10*scale, 2*scale);
-    ctx.lineTo(-2*scale, 7*scale);
-    ctx.moveTo(10*scale, 2*scale);
-    ctx.lineTo(2*scale, 7*scale);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  function drawShield(x,y,scale){
-    const r = 7*scale;
-    ctx.fillStyle = "#6b4a10";
-    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#c7a24b";
-    ctx.beginPath(); ctx.arc(x,y,r*0.72,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "rgba(0,0,0,.18)";
-    ctx.fillRect(x-1*scale, y-r*0.6, 2*scale, r*1.2);
-    ctx.fillStyle = "#cfd6e6";
-    ctx.beginPath(); ctx.arc(x,y,1.5*scale,0,Math.PI*2); ctx.fill();
-  }
-
   function drawSpearFromHand(handX, handY, scale, attacking){
     const shaftLen = 34*scale;
     const tilt = attacking ? -0.28 : -0.18;
@@ -981,91 +892,111 @@ function showEndScreen(){
     ctx.fill();
   }
 
-  function drawStickManWithGear(e){
-    const scale = e.scale || 1.0;
-    const baseX = e.x;
-    const baseY = e.y;
+  const heraldry = {
+    scout:   ["#33695c","#193d39"],
+    soldier: ["#c4403e","#712538"],
+    shield:  ["#375ba2","#1b305d"],
+    brute:   ["#883d62","#44233e"]
+  };
 
-    const step = Math.sin(e.stepT) * 1.0;
-    const armSwing = Math.sin(e.stepT) * (e.state==="alive" ? 1 : 0.2);
-
-    const dying = (e.state==="dying");
-    const alpha = dying ? e.fade : 1;
-    const rot = dying ? (e.fallA * (Math.PI/2) * e.fallDir) : 0;
-
+  function drawKnight(e){
+    const [cloth,fold] = heraldry[e.type];
+    const heavy = e.type==="brute", guard = e.type==="shield", scout = e.type==="scout";
+    const dying = e.state==="dying";
+    const walking = !dying && !e.attack && e.stunT<=0;
+    const phase = e.stepT*1.65;
+    const stride = walking ? Math.sin(phase) : .72;
+    const dip = walking ? 1.6*stride*stride : 0;
+    const lean = e.attack ? Math.pow(Math.cos(Math.PI*e.atkT/e.atkCd),6) : 0;
+    const ink="#182030", light="#ffda88";
     ctx.save();
-    ctx.translate(baseX, baseY);
-    ctx.rotate(rot);
-    ctx.globalAlpha = alpha;
-
-    const headR = 5*scale;
-    const body = 14*scale;
-
-    const torsoTopY = - (body + 14*scale);
-    const headY = torsoTopY - headR - 2*scale;
-    const neckY = torsoTopY + 2*scale;
-    const torsoBottomY = torsoTopY + body;
-
-    const armY = neckY + 5*scale;
-    const armOut = 10*scale;
-    const armDown = (e.attack ? 2*scale : 6*scale);
-
-    const stunned = (e.stunT > 0 && e.state==="alive");
-    const bob = (!stunned && e.state==="alive" && !e.attack) ? (step * 1.6*scale) : 0;
-    const swingScale = stunned ? 0.15 : 1.0;
-
-    ctx.translate(0, bob);
-
-    ctx.strokeStyle = "#151515";
-    ctx.lineWidth = Math.max(2, 2*scale*0.75);
-
-    ctx.beginPath();
-    ctx.arc(0, headY, headR, 0, Math.PI*2);
-    ctx.stroke();
-
-    if(e.type === "soldier" || e.type === "shield" || e.type === "brute"){
-      drawHelmet(0, headY, 0.9*scale);
+    ctx.translate(e.x,e.y);
+    ctx.scale(e.scale,e.scale);
+    ctx.lineJoin="round";
+    ctx.lineCap="round";
+    if(dying) ctx.globalAlpha=e.fade;
+    ctx.fillStyle="#10162760";
+    ctx.beginPath(); ctx.ellipse(0,0,17,3,0,0,Math.PI*2); ctx.fill();
+    if(dying) ctx.rotate(e.fallA*Math.PI/2*e.fallDir);
+    function shape(fill,points,border=ink){
+      ctx.beginPath();
+      for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
+      ctx.closePath();
+      ctx.fillStyle=fill; ctx.fill();
+      if(border){ctx.strokeStyle=border;ctx.lineWidth=1;ctx.stroke();}
     }
-
-    ctx.beginPath();
-    ctx.moveTo(0, neckY);
-    ctx.lineTo(0, torsoBottomY);
-    ctx.stroke();
-
-    const leftHandX  = -armOut;
-    const leftHandY  = armY + armDown + armSwing*1.2*scale*swingScale;
-    const rightHandX =  armOut;
-    const rightHandY = armY + armDown - armSwing*1.2*scale*swingScale;
-
-    ctx.beginPath();
-    ctx.moveTo(0, armY);
-    ctx.lineTo(leftHandX, leftHandY);
-    ctx.moveTo(0, armY);
-    ctx.lineTo(rightHandX, rightHandY);
-    ctx.stroke();
-
-    if(e.type === "soldier" || e.type === "shield" || e.type === "brute"){
-      drawBreastplate(0, neckY+2*scale, 0.75*scale);
+    function metal(x,w){
+      const g=ctx.createLinearGradient(x,0,x+w,0);
+      g.addColorStop(0,"#687689"); g.addColorStop(.28,"#f8e4cb");
+      g.addColorStop(.44,"#b7c9dc"); g.addColorStop(.8,"#53617a"); g.addColorStop(1,"#30394e");
+      return g;
     }
-
-    if(e.type === "soldier" || e.type === "shield"){
-      drawShield(-16*scale, armY+5*scale, 0.95*scale);
+    function joint(x,y,r,fill){
+      ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     }
-    if(e.type === "brute"){
-      drawSpearFromHand(rightHandX, rightHandY, 0.65*scale, e.attack);
+    function limb(x,y,u,v,width,fill){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+      ctx.lineWidth=width+2;ctx.strokeStyle=ink;ctx.stroke();
+      ctx.lineWidth=width;ctx.strokeStyle=fill;ctx.stroke();
     }
-
-    const legOut = 8*scale;
-    const legDown = 12*scale;
-    const legSwing = (e.state==="alive" && !e.attack && !stunned) ? (step * 4*scale) : (step * 1.0*scale);
-
-    ctx.beginPath();
-    ctx.moveTo(0, torsoBottomY);
-    ctx.lineTo(-legOut, torsoBottomY + legDown + legSwing);
-    ctx.moveTo(0, torsoBottomY);
-    ctx.lineTo( legOut, torsoBottomY + legDown - legSwing);
-    ctx.stroke();
-
+    const flutter=walking ? 3*Math.cos(phase) : Math.sin(e.stepT);
+    shape(fold,[2,-40,12,-32,21+flutter,-10,9,-13,3,-10,-2,-29]);
+    shape(cloth,[3,-39,10,-32,18+flutter,-14,12,-18,10,-15],null);
+    for(const side of [-1,1]){
+      const foot=side*stride*8;
+      const lift=walking ? 5*Math.max(0,side*Math.cos(phase)) : 0;
+      const knee=foot*.48-3-lift*.6;
+      const shin=side<0 ? "#434e62" : metal(foot-4,7);
+      limb(side*2,-22+dip,knee,-13-lift*.55,5,side<0?ink:"#51404a");
+      limb(knee,-13-lift*.55,foot,-4-lift,4,shin);
+      joint(knee,-13-lift*.55,3,shin);
+      shape("#392e35",[foot-3,-5-lift,foot+2,-5-lift,foot+3,-lift,foot-7,-lift,foot-7,-2-lift]);
+    }
+    ctx.translate(0,dip);
+    ctx.rotate((e.stunT > 0 ? .13 : -.055)-lean*.13);
+    if(heavy) ctx.scale(1.22,1);
+    const steel=metal(-9,18);
+    limb(-5,-37,-12,-26,4,"#515c73");
+    shape(fold,[-6,-26,6,-26,9,-17,0,-19,-8,-17]);
+    shape(cloth,[-5,-26,1,-25,-1,-16,-6,-18],null);
+    shape(scout?"#754438":steel,[-5,-41,6,-41,9,-35,6,-26,-6,-26,-9,-34]);
+    shape("#ffffff44",[-7,-37,1,-39,-4,-30],null);
+    for(let y=-30;y<=-26;y+=3) shape(steel,[-6,y,0,y+1,6,y,7,y+3,0,y+4,-7,y+3]);
+    ctx.fillStyle="#392733";ctx.fillRect(-7,-26,14,3);
+    ctx.fillStyle=light;ctx.fillRect(-4,-26,4,3);
+    const hx=heavy ? 9 : 4+stride*3-lean*9;
+    limb(6,-37,9,-29,5,"#414b5d");
+    limb(9,-29,hx,-23-lean*6,4,metal(1,12));
+    joint(hx,-23-lean*6,3,ink);
+    if(heavy) drawSpearFromHand(hx,-23-lean*6,.65,e.attack);
+    shape(heavy?metal(0,14):steel,[0,-36,2,-41,9,-41,heavy?15:12,-35,6,-32,1,-33]);
+    joint(6,-35,1,light);
+    shape(cloth,[-7,-42,6,-44,8,-40,-4,-38]);
+    if(!scout){
+      shape(cloth,[-3,-51,1,-58,8,-57,14+flutter,-51,5,-54,1,-50],fold);
+      shape("#ffffff66",[-2,-53,1,-57,7,-56,1,-56],null);
+    }
+    shape(scout?cloth:metal(-8,13),[-8,-46,-7,-51,-3,-54,2,-53,5,-49,5,-42,-3,-40,-8,-42]);
+    shape(ink,[-9,-48,1,-48,-1,-45,-8,-45],null);
+    if(!scout){
+      shape(steel,[-9,-45,1,-46,-2,-40,-7,-40]);
+      ctx.fillStyle=ink;
+      for(let i=-7;i<=-3;i+=2) ctx.fillRect(i,-44,1,2.5);
+      joint(1,-47,1.2,light);
+    }else{
+      shape("#c48865",[-8,-46,-3,-46,-4,-43,-8,-44],null);
+    }
+    if(guard || e.type==="soldier"){
+      ctx.save();
+      ctx.translate(-11-lean*3,-30);
+      ctx.scale(guard?1.12:.83,guard?1.15:.87);
+      shape(metal(-9,18),[-9,-10,0,-13,9,-10,8,4,4,10,0,13,-6,8,-9,1]);
+      shape(cloth,[-7,-9,0,-11,7,-9,6,3,0,10,-6,4],null);
+      shape(fold,[0,-11,7,-9,6,3,0,10],null);
+      shape(light,[-6,-2,0,-7,6,-2,6,1,0,-3,-6,1],null);
+      joint(0,3,1.6,light);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -1124,142 +1055,154 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
   ctx.lineCap = "round";
 
-  // --- animation helpers ---
-  const t = (archer.animState === "idle") ? 0 : archer.anim; // 0..1
+  // Each tap launches immediately. Recover to the ready pose during cooldown.
+  const t = archer.animState === "idle" ? 1 : archer.anim;
+  const u = clamp((t-.55)/.45,0,1);
+  const flex = (1-clamp(t/.12,0,1))**2 + u*u*(3-2*u);
+  const shimmer = Math.sin(t*66)*Math.exp(-t*11)*2;
 
-  const pull = (archer.animState === "draw")    ? Math.min(1, t/0.45)
-             : (archer.animState === "release") ? 1 - Math.min(1, (t-0.45)/0.15)
-             : 0;
+  const ink="#142032", gold="#ffcf77";
+  const [cloth,shade,edge] = [
+    ["#3777aa","#193456","#88c8e2"],
+    ["#278886","#123f50","#8ddaca"],
+    ["#4667a3","#232e57","#aabff1"]
+  ][archer.towerIndex];
+  ctx.lineJoin="round";
+  function patch(color,points,outline=true){
+    ctx.beginPath();
+    for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
+    ctx.closePath();
+    ctx.fillStyle=color; ctx.fill();
+    if(outline){ctx.lineWidth=1;ctx.strokeStyle=ink;ctx.stroke();}
+  }
+  function seam(color,width,x1,y1,x2,y2){
+    ctx.strokeStyle=color;ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  }
+  function sleeve(color,width,x1,y1,x2,y2){
+    seam(ink,width+1.6,x1,y1,x2,y2);
+    seam(color,width,x1,y1,x2,y2);
+  }
+  const breath=Math.sin(G.t*2.5+archer.towerIndex)*.45;
+  const shoulderY=-10+breath;
+  const wind=2*Math.sin(G.t*4+x)+Math.sin(G.t*7+x);
+  const angle=clamp(Math.atan2(aimY-y-shoulderY,aimX-x),-1.35,.35);
+  const aimAng=angle+.18*Math.sin(Math.PI*t);
 
-  const reload = (archer.animState === "reload") ? Math.min(1, (t-0.60)/0.40) : 0;
-
-  // --- proportions ---
-  const headR = 4.2;
-  const shoulderY = -4;
-  const hipY = 9;
-
-  const legOut = 6;
-  const legDown = 12;
-
-  // head
-  ctx.strokeStyle = "#111827";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, -18, headR, 0, Math.PI*2);
-  ctx.stroke();
-
-  // torso
-  ctx.beginPath();
-  ctx.moveTo(0, -14);
-  ctx.lineTo(0, shoulderY);
-  ctx.lineTo(0, hipY);
-  ctx.stroke();
-
-  // legs
-  ctx.beginPath();
-  ctx.moveTo(0, hipY);
-  ctx.lineTo(-legOut, hipY + legDown);
-  ctx.moveTo(0, hipY);
-  ctx.lineTo( legOut, hipY + legDown - 2);
-  ctx.stroke();
-
-  // ------------------------------------------------------------
-  // Rotate bow+arms toward aim
-  // ------------------------------------------------------------
-  // If aimX/aimY are missing, just aim forward-ish
-  const localAx = (Number.isFinite(aimX) ? (aimX - x) : 9999);
-  const localAy = (Number.isFinite(aimY) ? (aimY - y) : shoulderY);
-
-  // angle from shoulder pivot (0, shoulderY) toward aim point
-  let aimAng = Math.atan2(localAy - shoulderY, localAx);
-
-  // allow aiming upward a lot (negative), but not backward
-  // (negative = up; 0 = level; positive = down)
-  aimAng = clamp(aimAng, -1.35, 0.35);
-
-  // soften while idle so he isn’t twitchy
-  if(archer.animState === "idle"){
-    aimAng *= 0.35;
+  // Plant both boots on the parapet while the upper body moves.
+  patch(shade,[-5,-13,-13,-1,-19+wind,14,-11,11,-7,14,3,4]);
+  patch(cloth,[-5,-12,-16+wind,10,-10,7,-8,10,-1,-2],false);
+  seam(edge,.9,-8,-5,-16+wind,10);
+  for(const side of [-1,1]){
+    const knee=side*6+2, foot=side*8;
+    sleeve(side<0?"#29334a":"#47536b",4.5,side*2,3,knee,11);
+    sleeve("#513030",4,knee,11,foot,18);
+    seam("#bf8052",1.5,knee-2,12,knee+2,12);
+    patch("#342332",[foot-2,16,foot+2,16,foot+5,19,foot+5,20,foot-3,20]);
   }
 
   ctx.save();
-  ctx.translate(0, shoulderY);
+  ctx.translate(0,shoulderY);
+  // Leather quiver and feather tips
+  for(let j=0;j<3;j++){
+    const q=-15+j*3, top=-13-j%2*3;
+    seam("#e2be80",1,q,top,-6,7);
+    seam("#fff0ce",1.7,q,top,q+1,top+3);
+  }
+  patch("#734233",[-14,-5,-7,-7,-3,10,-9,11]);
+  seam(gold,1,-13,-4,-7,-6);
+  patch(cloth,[-5,-4,5,-4,5,10,8,17,-1,15,-8,17,-5,9]);
+  patch(shade,[-5,0,1,9,-4,15,-8,17,-5,9],false);
+  const leather=ctx.createLinearGradient(-6,0,6,0);
+  leather.addColorStop(0,"#442632");leather.addColorStop(.7,"#a76342");leather.addColorStop(1,"#d69a60");
+  patch(leather,[-6,-1,5,-3,7,3,5,10,-5,10]);
+  seam("#462333",2,-5,-1,5,8);
+  seam("#422434",3,-5,10,5,10);
+  ctx.fillStyle=gold;ctx.fillRect(1,9,3,2);
+  // Hood, shaded face and cowl follow the gaze.
+  ctx.save();
+  ctx.translate(0,-6);ctx.rotate(angle*.48);
+  patch(shade,[-9,2,-6,-6,-1,-10,5,-9,8,-5,5,3,-2,5]);
+  patch(cloth,[-8,1,-5,-6,-1,-9,5,-8,7,-6,1,-5,-3,2],false);
+  seam(edge,1,-1,-9,5,-8);
+  patch("#e5a170",[0,-5,5,-5,7,-1,6,-1,5,2,2,2,-1,0]);
+  patch("#ffdaa0",[2,-4,5,-4,6,-1,3,0],false);
+  seam(ink,1.2,3,-3,5,-3);
+  patch(shade,[-7,1,1,0,6,1,4,5,-4,6,-8,4]);
+  seam(edge,1,-5,2,3,3);
+  ctx.restore();
   ctx.rotate(aimAng);
-  ctx.translate(0, -shoulderY);
+  const tipX = 7 - 3*flex;
+  const tipY = 21 - 2*flex;
+  const center = tipX - 9*flex + shimmer;
+  const reach = Math.sin(Math.PI*clamp((t-.13)/.42,0,1));
+  const elbow=-11+4*reach+3*(1-flex);
+  const hand=center-11*reach;
+  sleeve(shade,4,1,1,8,2);
+  sleeve("#85503b",3.3,8,2,14,1);
+  seam(gold,1,10,0,10,3);
+  sleeve(cloth,4,-2,1,elbow,2+6*reach);
+  sleeve("#995c3d",3,elbow,2+6*reach,hand,8*reach);
+  seam("#edb379",3,hand,8*reach,hand+1,8*reach);
+  patch("#42516c",[-7,1,-6,-2,-2,-3,1,0,-1,3,-5,4]);
+  seam(gold,1,-6,1,-2,2);
 
-  // arms + bow
-  const bowHandX = 11;
-  const bowHandY = shoulderY + 4;
-
-  const drawHandX = 3 - pull * 7;
-  const drawHandY = shoulderY + 6 + pull * 1.5;
-
-  const reloadDip = reload * 7;
-  const reloadBack = reload * 4;
-  const drawHandX2 = drawHandX - reloadBack;
-  const drawHandY2 = drawHandY + reloadDip;
-
-  // bow arm
-  ctx.beginPath();
-  ctx.moveTo(0, shoulderY);
-  ctx.lineTo(bowHandX, bowHandY);
-  ctx.stroke();
-
-  // draw arm
-  ctx.beginPath();
-  ctx.moveTo(0, shoulderY);
-  ctx.lineTo(drawHandX2, drawHandY2);
-  ctx.lineTo(drawHandX2 - 6, drawHandY2 + 2);
-  ctx.stroke();
-
-  // bow curve
-  const bowR = 12;
-  ctx.strokeStyle = "#8b5a2b";
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.arc(bowHandX - 2, bowHandY, bowR, -Math.PI/2, Math.PI/2);
-  ctx.stroke();
-
-  // bow string
-  ctx.strokeStyle = "rgba(0,0,0,.35)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(bowHandX - 2, bowHandY - bowR);
-  ctx.lineTo(drawHandX2 - 6, drawHandY2 + 2);
-  ctx.lineTo(bowHandX - 2, bowHandY + bowR);
-  ctx.stroke();
-
-  // shown arrow (rotates with bow/arms)
-  const showArrow =
-    (archer.animState === "draw") ||
-    (archer.animState === "release" && archer.anim < 0.70);
-
-  if(showArrow){
-    const arrowY = drawHandY2 + 1;
-
-    ctx.strokeStyle = "#3a2a14";
-    ctx.lineWidth = 2;
+  // Tapered wooden silhouette, amber edge and brass accents.
+  for(const side of [-1,1]){
+    ctx.save();
+    ctx.scale(1,side);
     ctx.beginPath();
-    ctx.moveTo(drawHandX2 - 6, arrowY);
-    ctx.lineTo(drawHandX2 + 18, arrowY);
+    ctx.moveTo(14,0);
+    ctx.bezierCurveTo(16,10,tipX-3,14,tipX,tipY);
+    ctx.strokeStyle="#351d22";
+    ctx.lineWidth=3;
     ctx.stroke();
-
-    ctx.fillStyle = "#c0c6d3";
+    ctx.strokeStyle="#cd793c";
+    ctx.lineWidth=1.7;
+    ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(drawHandX2 + 18, arrowY);
-    ctx.lineTo(drawHandX2 + 13, arrowY - 3);
-    ctx.lineTo(drawHandX2 + 13, arrowY + 3);
-    ctx.closePath();
+    ctx.moveTo(15,3);
+    ctx.quadraticCurveTo(15,8,11-flex*2,12);
+    ctx.lineWidth=.8;
+    ctx.strokeStyle="#ffdd92";
+    ctx.stroke();
+    ctx.fillStyle="#ffce73";
+    ctx.fillRect(tipX-1,tipY-1,2,2);
+    ctx.fillRect(12,4,4,1.5);
+    ctx.restore();
+  }
+  ctx.fillStyle="#42252a";
+  ctx.fillRect(12,-3.5,4,7);
+  ctx.fillStyle="#d89969";
+  ctx.fillRect(12,0,4,3);
+  ctx.beginPath();
+  ctx.moveTo(tipX,-tipY);
+  ctx.lineTo(center,0);
+  ctx.lineTo(tipX,tipY);
+  ctx.strokeStyle="#26182999";
+  ctx.lineWidth=1.8;
+  ctx.stroke();
+  ctx.strokeStyle="#fff3c9";
+  ctx.lineWidth=.85;
+  ctx.stroke();
+
+  if(t>=.55){
+    ctx.globalAlpha=clamp((t-.55)*10,0,1);
+    ctx.translate(center,0);
+    ctx.fillStyle="#442424";
+    ctx.fillRect(0,-.8,24,1.6);
+    ctx.fillStyle="#f5e5bb";
+    ctx.fillRect(0,-.6,22,.7);
+    ctx.fillStyle="#a73530";
+    ctx.beginPath();
+    ctx.moveTo(-1,-2.5); ctx.lineTo(6,0); ctx.lineTo(-1,2.5);
     ctx.fill();
-
-    ctx.strokeStyle = "rgba(0,0,0,.25)";
-    ctx.lineWidth = 1.3;
+    ctx.fillStyle="#dbe9fa";
+    ctx.strokeStyle="#27354a";
     ctx.beginPath();
-    ctx.moveTo(drawHandX2 - 6, arrowY);
-    ctx.lineTo(drawHandX2 - 10, arrowY - 2);
-    ctx.moveTo(drawHandX2 - 6, arrowY);
-    ctx.lineTo(drawHandX2 - 10, arrowY + 2);
-    ctx.stroke();
+    ctx.moveTo(27,0); ctx.lineTo(21,-2.5); ctx.lineTo(21,2.5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
   }
 
   ctx.restore(); // end bow/arms rotation group
@@ -1313,11 +1256,11 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
       const p = archerPos(a);
       const spread = (i-1) * 10;
-      spawnArrow(i, p.x + 10, p.y + 2, G.aimX, G.aimY + spread, volleyId);
+      spawnArrow(i, p.x + 10, p.y - 20, G.aimX, G.aimY + spread, volleyId);
 
       a.cooldown = 0.55;
       a.anim = 0;
-      a.animState = "draw";
+      a.animState = "release";
       shotAny = true;
     }
 
@@ -1344,7 +1287,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     G.dmgMult = (G.threeHitStreak >= 3) ? 1.5 : 1.0;
 
     UI.streak.textContent = String(G.threeHitStreak);
-    UI.dmg.textContent = (G.dmgMult === 1.5) ? "x1.5" : "x1.0";
+    UI.dmg.textContent = "x" + G.dmgMult.toFixed(1);
 
     if(hitCount > 0){
       G.crowns += hitCount;
@@ -1470,9 +1413,12 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     if(G.logCooldown > 0 || G.logActive) return;
     if(aliveArchers()<=0) return;
 
+    const tower = rightmostAliveTower();
+    if(!tower) return;
     G.logCooldown = 60;
     G.logActive = true;
-    G.logX = innerWidth + G.logW;
+    G.logX = tower.x + tower.w/2 + G.logRadius*.86;
+    G.logV = Math.max(160,(innerWidth-G.logX+G.logRadius)/1.55);
     G.logRot = 0;
     setLogButtonUI();
   }
@@ -1481,18 +1427,17 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     if(G.logCooldown > 0) G.logCooldown = Math.max(0, G.logCooldown - dt);
 
     if(G.logActive){
-      G.logX -= G.logV * dt;
-      G.logRot += 8 * dt;
-
-      const left = G.logX - G.logW/2;
-      const right = G.logX + G.logW/2;
+      const radius = G.logRadius*.86;
+      const previousLeft = G.logX-radius;
+      const travel = G.logV*dt;
+      G.logX += travel;
+      G.logRot += travel/radius;
+      const front = G.logX+G.logDepth+radius;
       for(const e of G.enemies){
-        if(e.state!=="alive") continue;
-        if(e.x >= left && e.x <= right){
-          killEnemyInstant(e);
-        }
+        if(e.state!=="alive" || e.x-e.r>innerWidth) continue;
+        if(e.x+e.r>=previousLeft && e.x-e.r<=front) killEnemyInstant(e);
       }
-      if(G.logX < -G.logW) G.logActive = false;
+      if(G.logX-radius>innerWidth) G.logActive = false;
     }
 
     setLogButtonUI();
@@ -1506,11 +1451,16 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       if(!t) return;
 
       G.oilX = t.x + t.w/2 + 26;
-      G.oilT = 5.0;
+      G.oilHeight = towerHeight(t)+10;
+      G.oilT = 5.32;
       G.oilActive = true;
       G.oilCooldown = 45;
       setOilButtonUI();
     }
+  }
+
+  function oilSpread(){
+    return 1-Math.pow(1-clamp((5-G.oilT)/.36,0,1),3);
   }
 
   function updateOil(dt){
@@ -1518,7 +1468,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
     if(G.oilActive){
       G.oilT -= dt;
-      const rr = G.oilR * G.oilR;
+      const spread = oilSpread();
+      const rr = (G.oilR*spread)**2;
       for(const e of G.enemies){
         if(e.state!=="alive") continue;
         const cx = e.x;
@@ -1548,173 +1499,282 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     const startY = (t.baseY - towerHeight(t)) - 18;
 
     const W = innerWidth;
-    const landY = G.groundY - 2;
-
-    const landXs = [
-      rand(W*0.78, W*0.90),
-      rand(W*0.82, W*0.95),
-      rand(W*0.75, W*0.98),
-    ];
-
     for(let i=0;i<3;i++){
-      const landX = landXs[i];
-      const flightT = rand(0.65, 0.85);
-      const g = 980;
-
-      const vx = (landX - startX) / flightT;
-      const vy = ((landY - startY) - 0.5*g*flightT*flightT) / flightT;
-
-      G.rocks.push({ x:startX, y:startY, vx, vy, g, alive:true });
+      G.rocks.push({
+        index:i, startX, startY, x:startX, y:startY,
+        target:W*(.77+i*.09+rand(0,.025)),
+        flight:.84+i*.065, age:-i*.18, hit:false
+      });
     }
-
     G.rockCooldown = 30;
-    sfxRockThrow();
     setRockButtonUI();
   }
 
   function updateRocks(dt){
-    if(G.rockCooldown > 0) G.rockCooldown = Math.max(0, G.rockCooldown - dt);
-
+    G.rockCooldown=Math.max(0,G.rockCooldown-dt);
     for(const r of G.rocks){
-      if(!r.alive) continue;
-
-      r.vy += r.g * dt;
-      r.x += r.vx * dt;
-      r.y += r.vy * dt;
-
-      if(r.y >= G.groundY - 2){
-        r.alive = false;
+      r.age+=dt;
+      if(r.age<0 || r.hit) continue;
+      if(r.age<dt) sfxRockThrow();
+      const u=Math.min(1,r.age/r.flight);
+      const height=Math.min(170,Math.max(30,r.startY-60));
+      r.x=r.startX+(r.target-r.startX)*u;
+      r.y=r.startY+(G.groundY-14-r.startY)*u-4*height*u*(1-u);
+      if(u===1){
+        r.hit=true;
         sfxRockImpact();
-        shake(5.0);
-
-        const killR = 62;
-        const killR2 = killR*killR;
+        shake(5);
         for(const e of G.enemies){
-          if(e.state!=="alive") continue;
-          if(dist2(e.x, e.y, r.x, G.groundY) <= killR2){
-            killEnemyInstant(e);
-          }
+          if(e.state==="alive" && dist2(e.x,e.y,r.x,G.groundY)<=62*62) killEnemyInstant(e);
         }
       }
-
-      if(r.x < -200 || r.x > innerWidth+260 || r.y < -240 || r.y > innerHeight+260){
-        r.alive = false;
-      }
     }
-
-    G.rocks = G.rocks.filter(x=>x.alive);
+    G.rocks=G.rocks.filter(r=>r.age<r.flight+.55);
     setRockButtonUI();
   }
 
   // ===== Background & FX =====
+  // Cache the static landscape at the canvas pixel density.
+  const landscape = document.createElement("canvas");
   function drawBackground(){
-    const W = innerWidth, H = innerHeight;
-
-    const g = ctx.createLinearGradient(0,0,0,G.groundY);
-    g.addColorStop(0, "#9fd2ff");
-    g.addColorStop(1, "#d9f1ff");
-    ctx.fillStyle = g;
-    ctx.fillRect(0,0,W,H);
-
-    ctx.fillStyle = "#7fb08d";
-    ctx.beginPath();
-    ctx.moveTo(0, G.groundY-170);
-    ctx.quadraticCurveTo(W*0.18, G.groundY-260, W*0.36, G.groundY-190);
-    ctx.quadraticCurveTo(W*0.52, G.groundY-120, W*0.70, G.groundY-210);
-    ctx.quadraticCurveTo(W*0.86, G.groundY-290, W, G.groundY-185);
-    ctx.lineTo(W, G.groundY);
-    ctx.lineTo(0, G.groundY);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#6a9b73";
-    ctx.beginPath();
-    ctx.moveTo(0, G.groundY-115);
-    ctx.quadraticCurveTo(W*0.22, G.groundY-195, W*0.44, G.groundY-135);
-    ctx.quadraticCurveTo(W*0.60, G.groundY-90,  W*0.76, G.groundY-150);
-    ctx.quadraticCurveTo(W*0.90, G.groundY-210, W, G.groundY-120);
-    ctx.lineTo(W, G.groundY);
-    ctx.lineTo(0, G.groundY);
-    ctx.closePath();
-    ctx.fill();
-
-    const treeY = G.groundY - 155;
-    ctx.fillStyle = "rgba(22,55,33,.55)";
-    for(let i=0;i<36;i++){
-      const x = (i/35)*W + Math.sin(i*1.7)*8;
-      const h = 34 + (i%7)*6;
-      ctx.beginPath();
-      ctx.moveTo(x, treeY);
-      ctx.lineTo(x-10, treeY+h);
-      ctx.lineTo(x+10, treeY+h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillRect(x-2, treeY+h, 4, 10);
+    if(landscape.width!==canvas.width || landscape.height!==canvas.height || landscape.dataset.size!==innerWidth+"x"+innerHeight){
+      landscape.width=canvas.width;
+      landscape.height=canvas.height;
+      landscape.dataset.size=innerWidth+"x"+innerHeight;
+      const brush=landscape.getContext("2d");
+      brush.scale(canvas.width/innerWidth,canvas.height/innerHeight);
+      paintValley(brush);
     }
-
-    ctx.fillStyle = "#5f8f4a";
-    ctx.fillRect(0, G.groundY, W, H-G.groundY);
-
-    ctx.strokeStyle = "rgba(0,0,0,.18)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, G.groundY);
-    ctx.lineTo(W, G.groundY);
-    ctx.stroke();
+    ctx.drawImage(landscape,0,0,innerWidth,innerHeight);
+  }
+  function paintValley(c){
+    const w=innerWidth, h=innerHeight, floor=G.groundY;
+    function gradient(y,end,colors){
+      const g=c.createLinearGradient(0,y,0,end);
+      colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+      return g;
+    }
+    function polygon(color,points){
+      c.fillStyle=color;
+      c.beginPath();
+      for(const [x,y] of points) c.lineTo(x,y);
+      c.closePath();
+      c.fill();
+    }
+    c.fillStyle=gradient(0,floor,["#304475","#977ba0","#ffa986","#ffdf9b","#ffedbe"]);
+    c.fillRect(0,0,w,h);
+    const sx=w*.74, sy=floor*.42, r=Math.min(w,h)*.073;
+    const light=c.createRadialGradient(sx,sy,r,sx,sy,r*4);
+    light.addColorStop(0,"#ffdf88aa");
+    light.addColorStop(1,"#ffcf8000");
+    c.fillStyle=light;
+    c.fillRect(0,0,w,h);
+    c.fillStyle="#fff5c6";
+    c.beginPath(); c.arc(sx,sy,r,0,Math.PI*2); c.fill();
+    for(let i=0;i<50;i++){
+      c.fillStyle="#fff3c88a";
+      c.fillRect((i*137.3)%w,(i*41.1)%(floor*.27),1.5,1.5);
+    }
+    for(let i=0;i<14;i++){
+      const x=(i*237)%w,y=floor*(.24+.25*Math.sin(i*19.7)**2);
+      polygon("#ffe1bd55",[[x-76,y],[x,y-4],[x+28,y-10],[x+66,y-6],[x+104,y]]);
+    }
+    for(let i=-1;i<w/140+1;i++){
+      const x=i*140, y=floor*(.51+.11*Math.sin(i*2.5));
+      polygon("#987695",[[x-200,floor],[x-64,y+54],[x,y],[x+190,floor]]);
+      polygon("#c28993",[[x,y],[x+190,floor],[x+50,floor],[x+30,y+70]]);
+      polygon("#f9c1aa",[[x-35,y+30],[x,y],[x+24,y+(floor-y)*24/190],[x+4,y+11],[x-7,y+22],[x-9,y+15]]);
+    }
+    for(const [layer,color] of ["#735f83","#455778","#26455b"].entries()){
+      const ridge=x=>floor*(.66+.12*layer+.046*Math.sin(x*.012+layer*4)+.033*Math.sin(x*.023));
+      for(let x=0;x<w;x+=5){
+        const y=ridge(x);
+        c.fillStyle=color;
+        c.fillRect(x,y,6,floor-y);
+        if(layer){
+          const height=layer*(9+16*Math.sin(x*17)**2);
+          for(let k=0;k<3;k++){
+            const b=height*(.11+.04*k), top=y-height+k*height*.24;
+            polygon(color,[[x,top],[x-b,top+height*.58],[x+b,top+height*.58]]);
+          }
+        }
+      }
+    }
+    c.fillStyle=gradient(floor-20,h,["#65867a","#344d52","#162537"]);
+    c.fillRect(0,floor-20,w,h-floor+20);
+    c.fillStyle="#dfad78";
+    c.fillRect(0,floor-2,w,5);
+    let seed = 42;
+    const scatter = () => (seed = seed*16807 % 2147483647)/2147483647;
+    for(let i=0;i<w*.65;i++){
+      const x=scatter()*w,y=floor+5+scatter()*(h-floor);
+      c.fillStyle=i%2?"#13283c55":"#f8cc8638";
+      c.fillRect(x,y,3+i%13,2);
+      if(i%3===0) polygon("#94ad79",[[x,floor-2],[x-3,floor-4-i%10],[x+3,floor-2]]);
+    }
   }
 
   function drawLog(){
     if(!G.logActive) return;
-
-    const x = G.logX, y = G.logY;
-
+    const r = G.logRadius, d = G.logDepth, turn = G.logRot;
+    const circle = Math.PI*2;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(G.logRot);
-
-    ctx.fillStyle = "rgba(0,0,0,.18)";
+    ctx.translate(G.logX,G.groundY-r);
+    ctx.lineCap="round";
+    function oval(x,y,w,h,color){
+      ctx.fillStyle=color;
+      ctx.beginPath();
+      ctx.ellipse(x,y,w,h,0,0,circle);
+      ctx.fill();
+    }
+    oval(d/2,r-2,r+d/2,6,"#15172a55");
+    oval(d/2,r-2,r*.68+d/2,3,"#19132377");
+    // Drift away from the ground contact point as the log moves on.
+    for(let i=0;i<18;i++){
+      const age=(turn*.32+i*.618)%1;
+      if(age>turn*.32) continue;
+      ctx.globalAlpha=.55*(1-age);
+      oval(-6-age*(44+i%5*6),r-2-age*(6+i%7*3),2+age*6,1+age*4,i%2?"#ffe0a5":"#b28c65");
+    }
+    ctx.globalAlpha=1;
+    // The trunk recedes into the lane. Project each bark seam around its axis.
+    ctx.scale(.86,1);
+    const depth=d/.86;
+    oval(depth,-7,r,r,"#37212a");
+    const bark=ctx.createLinearGradient(0,-r-6,0,r);
+    ["#eaa663","#885031","#673821","#311d22"].forEach((c,i)=>bark.addColorStop(i/3,c));
+    ctx.fillStyle=bark;
     ctx.beginPath();
-    ctx.ellipse(0, 16, G.logW*0.38, 10, 0, 0, Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle = "#8b5a2b";
-    const rw = G.logW, rh = G.logH;
-    ctx.beginPath();
-    ctx.roundRect(-rw/2, -rh/2, rw, rh, rh/2);
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(0,0,0,.16)";
-    ctx.fillRect(-rw*0.35, -2, rw*0.70, 3);
-    ctx.fillStyle = "rgba(255,255,255,.14)";
-    ctx.fillRect(-rw*0.28, 4, rw*0.56, 2);
-
+    ctx.moveTo(0,-r);ctx.lineTo(depth,-7-r);
+    ctx.arc(depth,-7,r,-Math.PI/2,Math.PI/2);
+    ctx.lineTo(0,r);ctx.fill();
+    for(let i=0;i<24;i++){
+      const a=turn+circle*i/24;
+      const x=r*Math.cos(a), y=r*Math.sin(a);
+      if(x*depth-y*7<0) continue;
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(x+depth*.42,y-3+Math.sin(i*11));
+      ctx.lineTo(x+depth*.67,y-5);
+      ctx.lineTo(x+depth,y-7);
+      ctx.strokeStyle=i%3?"#2f191987":"#fcb97399";
+      ctx.lineWidth=i%3?1.6:1.1;ctx.stroke();
+    }
+    const wood=ctx.createLinearGradient(0,-r,0,r);
+    wood.addColorStop(0,"#ffe2a0");wood.addColorStop(1,"#bd703d");
+    oval(0,0,r,r,"#40252a");
+    oval(0,0,r-2,r-2,"#91512c");
+    oval(0,0,r-4,r-4,wood);
+    ctx.rotate(turn);
+    ctx.lineWidth=1.1;
+    ctx.strokeStyle="#8c482bc9";
+    for(let ring=3;ring<r-5;ring+=4){
+      ctx.beginPath();
+      ctx.ellipse(-1,1,ring,ring*.91,.4,0,circle);
+      ctx.stroke();
+    }
+    for(let i=0;i<3;i++){
+      ctx.rotate(2.36);
+      ctx.beginPath();
+      ctx.moveTo(r-2,0);ctx.lineTo(r-9,1);ctx.lineTo(r-8,-1);ctx.lineTo(5+i*4,-2);
+      ctx.strokeStyle="#60321f";ctx.stroke();
+    }
+    oval(-2,1,2,1.6,"#773923");
     ctx.restore();
+  }
+
+  function fxOval(x,y,w,h,color){
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.ellipse(x,y,w,h,0,0,Math.PI*2);
+    ctx.fill();
   }
 
   function drawOilPuddle(){
     if(!G.oilActive) return;
-
-    const p = clamp(G.oilT / 5.0, 0, 1);
-    const r = G.oilR;
-
+    const age=5-G.oilT, r=G.oilR;
     ctx.save();
-    ctx.globalAlpha = 0.85 * p;
-
-    const grad = ctx.createRadialGradient(G.oilX, G.oilY, 6, G.oilX, G.oilY, r);
-    grad.addColorStop(0, "rgba(20,20,24,.92)");
-    grad.addColorStop(1, "rgba(20,20,24,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(G.oilX, G.oilY+6, r*0.95, r*0.45, 0, 0, Math.PI*2);
-    ctx.fill();
-
-    ctx.globalAlpha = 0.25 * p;
-    ctx.fillStyle = "rgba(255,255,255,.9)";
-    ctx.beginPath();
-    ctx.ellipse(G.oilX-18, G.oilY+2, r*0.25, r*0.10, -0.25, 0, Math.PI*2);
-    ctx.fill();
-
+    ctx.translate(G.oilX,G.groundY);
+    ctx.lineCap="round";
+    // A short cascade breaks into droplets as the last oil leaves the tower.
+    const drop=G.oilHeight;
+    for(let i=0;i<38;i++){
+      const u=(age-i*.018)/.32;
+      if(u<0 || u>1) continue;
+      const x=-24+24*u+Math.sin(i*4)*2, y=-drop*(1-u*u);
+      const size=4+Math.sin(i)*1.5;
+      fxOval(x,y,size,size+drop*u*.063,"#241827");
+      fxOval(x+2,y,1,size,"#b78662");
+    }
+    if(age<.32) {ctx.restore();return;}
+    const burn=age-.32;
+    const spread=oilSpread();
+    ctx.globalAlpha=Math.min(1,G.oilT*3);
+    // Limit the visible pool to the exposed side of the tower.
+    const left=-26*spread, right=spread*(r-2);
+    const half=(right-left)/2, mid=left+half;
+    fxOval(mid,1,half+3,9,"#ed8231");
+    fxOval(mid,1,half,8,"#251727");
+    fxOval(mid,3,half*.81,2,"#934733");
+    const glow=ctx.createRadialGradient(mid,-6,0,mid,-6,64);
+    glow.addColorStop(0,"#ffae3266");glow.addColorStop(1,"#ff690000");
+    fxOval(mid,-6,half+20,55,glow);
+    for(let i=0;i<19;i++){
+      const x=left+(i+.5)*half*2/19;
+      const phase=burn*11+i*2.4;
+      const h=(17+8*Math.sin(phase)+6*Math.sin(i*7+burn*6))*Math.min(1,G.oilT*2);
+      const drift=5*Math.cos(phase*.66);
+      const rise=(burn*1.4+i*.618)%1;
+      fxOval(x+rise*9,-rise*48,1+rise*4,2+rise*4,"#40314b29");
+      fxOval(x+rise*6,-rise*37,1-rise,2*(1-rise),"#ffdf73");
+      for(const [size,color] of [[1,"#f44d16dc"],[.68,"#ffa916"],[.36,"#fff7a0"]]){
+        const w=8*size, tip=-h*size;
+        ctx.fillStyle=color;
+        ctx.beginPath();ctx.moveTo(x-w,0);
+        ctx.bezierCurveTo(x-w,tip*.6,x+drift,tip*.55,x+drift*size,tip);
+        ctx.bezierCurveTo(x+drift,tip*.65,x+w,tip*.45,x+w,0);
+        ctx.quadraticCurveTo(x,4,x-w,0);ctx.fill();
+      }
+    }
     ctx.restore();
+  }
+
+  function drawRocks(){
+    for(const rock of G.rocks){
+      if(rock.age<0) continue;
+      ctx.save();
+      const ground=G.groundY;
+      if(rock.hit){
+        const u=clamp((rock.age-rock.flight)/.55,0,1);
+        ctx.translate(rock.x,ground);
+        ctx.globalAlpha=1-u;
+        fxOval(0,0,26,4,"#241d2a99");
+        for(let i=0;i<18;i++){
+          const side=i%2?1:-1;
+          const x=side*(10+i*3)*Math.sqrt(u);
+          const y=-4*u*(1-u)*(7+i*13%32);
+          fxOval(x,-u*(7+i%5),4+u*9,3+u*7,"#e2bb8355");
+          ctx.fillStyle=i%3?"#464351":"#90877d";
+          ctx.fillRect(x,y-3,3+i%4,3+i%3);
+        }
+      }else{
+        const near=1-clamp((ground-rock.y)/270,0,1);
+        fxOval(rock.x,ground,9+near*8,3,"rgba(24,18,30,"+(.12+.42*near)+")");
+        ctx.translate(rock.x,rock.y);
+        const stone=ctx.createLinearGradient(-6,-13,5,13);
+        stone.addColorStop(0,"#e0d4ba");stone.addColorStop(.4,"#847f84");stone.addColorStop(1,"#323044");
+        ctx.rotate(rock.age*6+rock.index*2);
+        ctx.fillStyle=stone;ctx.strokeStyle="#292638";ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(-15,-3);ctx.lineTo(-8,-13);ctx.lineTo(6,-14);
+        ctx.lineTo(14,-5);ctx.lineTo(12,8);ctx.lineTo(3,14);ctx.lineTo(-11,10);
+        ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle="#22203955";ctx.beginPath();ctx.moveTo(-11,10);
+        ctx.lineTo(-4,0);ctx.lineTo(7,-4);ctx.lineTo(12,8);ctx.lineTo(3,14);ctx.fill();
+        ctx.fillStyle="#fff5d94d";ctx.beginPath();ctx.moveTo(-8,-13);
+        ctx.lineTo(-4,0);ctx.lineTo(7,-4);ctx.lineTo(6,-14);ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   // ===== Update =====
@@ -1726,12 +1786,10 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     if(!a.alive) { a.animState = "idle"; a.anim = 0; continue; }
     if(a.animState === "idle") continue;
 
-    const shotDur = 0.85;
+    const shotDur = 0.55;
     a.anim = Math.min(1, a.anim + dt / shotDur);
 
-    if(a.anim < 0.55) a.animState = "draw";
-    else if(a.anim < 0.70) a.animState = "release";
-    else a.animState = "reload";
+    a.animState = a.anim < .13 ? "release" : a.anim < .55 ? "reload" : "draw";
 
     if(a.anim >= 1){
       a.animState = "idle";
@@ -1932,28 +1990,48 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       const h = towerHeight(t);
       const x = t.x - t.w/2;
       const y = t.baseY - h;
-
-      ctx.fillStyle = "#5b606a";
-      ctx.fillRect(x, y, t.w, h);
-
-      ctx.fillStyle = "#4b4f58";
-      ctx.fillRect(x-4, y-12, t.w+8, 14);
-
-      ctx.fillStyle = "rgba(0,0,0,.35)";
-      ctx.fillRect(x, y-22, t.w, 7);
-      ctx.fillStyle = "#2aff6a";
-      ctx.fillRect(x, y-22, t.w*(t.hp/100), 7);
-
       if(t.hp<=0){
         ctx.fillStyle = "#3c3f46";
         ctx.fillRect(x-10, t.baseY-14, t.w+20, 14);
+        continue;
       }
+
+      const stone = ctx.createLinearGradient(x,0,x+t.w,0);
+      stone.addColorStop(0,"#56607c");
+      stone.addColorStop(.65,"#a6a7b9");
+      stone.addColorStop(1,"#ebc4a2");
+      ctx.fillStyle = stone;
+      ctx.fillRect(x, y, t.w, h);
+
+      ctx.fillStyle="#27304b55";
+      for(let j=0;j<h-1;j+=11){
+        ctx.fillRect(x,y+j,t.w,1);
+        ctx.fillRect(x+t.w*(j%2 ? .3 : .7),y+j,1,Math.min(11,h-j));
+      }
+      for(let j=25;j<h-16;j+=48){
+        ctx.fillStyle="#27304b";
+        ctx.fillRect(t.x-3,y+j,6,15);
+        ctx.fillStyle="#ffcf79";
+        ctx.fillRect(t.x,y+j+2,2,11);
+      }
+      ctx.fillStyle="#394160";
+      for(let i=0;i<3;i++) ctx.fillRect(x-4+i*t.w/2,y-17,8,6);
+      ctx.fillRect(x-4, y-12, t.w+8, 14);
+      ctx.fillStyle="#ffcd78";
+      ctx.fillRect(x-4,y-3,t.w+8,2);
+
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.fillRect(x, y-76, t.w, 4);
+      ctx.fillStyle = t.hp<30 ? "#ff7964" : "#80efbb";
+      ctx.fillRect(x, y-76, t.w*(t.hp/100), 4);
+
+
     }
 
     // archers
     for(const a of G.archers){
       const p = archerPos(a);
-      drawArcherOnTower(p.x, p.y+8, a, G.aimX, G.aimY);
+      drawArcherOnTower(p.x, p.y-20, a, G.aimX, G.aimY);
     }
 
     // aim reticle
@@ -1970,7 +2048,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     for(const e of G.enemies){
       if(e.state==="dead") continue;
 
-      drawStickManWithGear(e);
+      drawKnight(e);
 
       if(e.state==="alive"){
         const bw = 40, bh = 5;
@@ -1984,20 +2062,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     drawOilPuddle();
     drawLog();
 
-    // rocks
-    for(const r of G.rocks){
-      ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.fillStyle = "#6b7280";
-      ctx.beginPath();
-      ctx.ellipse(0,0,10,8,0.4,0,Math.PI*2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.18)";
-      ctx.beginPath();
-      ctx.ellipse(-3,-2,4,3,0.4,0,Math.PI*2);
-      ctx.fill();
-      ctx.restore();
-    }
+    drawRocks();
 
     // stuck arrows
     for(const sa of G.stuckArrows){
@@ -2036,7 +2101,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
 
     // live arrows
     for(const a of G.arrows){
-      ctx.strokeStyle = "rgba(0,0,0,.18)";
+      ctx.strokeStyle = "#fff9eaa0";
       ctx.lineWidth = 2;
       ctx.beginPath();
       for(let i=0;i<a.trail.length;i++){
@@ -2089,7 +2154,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   }
 
   canvas.addEventListener("pointerdown", (ev)=>{
-    if(performance.now() < ignoreInputUntil) return;
+    if(paused || performance.now() < ignoreInputUntil) return;
     if(!G.started || G.gameOver) return;
     ev.preventDefault();
     aiming = true;
@@ -2102,7 +2167,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   }, {passive:false});
 
   canvas.addEventListener("pointermove", (ev)=>{
-    if(!G.started || G.gameOver || !aiming) return;
+    if(paused || !G.started || G.gameOver || !aiming) return;
     const {x,y} = canvasXY(ev);
     G.aimX = x;
     G.aimY = y;
@@ -2127,13 +2192,44 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     activateRocks();
   }, {passive:false});
 
+  const menu = document.getElementById("pauseMenu");
+  const resume = document.getElementById("resume");
+  let paused = false;
+  function setPaused(value){
+    if(!G.started || G.gameOver || paused === value) return;
+    paused = value;
+    aiming = false;
+    document.querySelector(".hud").inert = paused;
+    menu.style.display = paused ? "flex" : "none";
+    if(paused){
+      document.getElementById("pauseStats").textContent =
+        "Wave " + document.getElementById("wave").textContent +
+        " · Archers remaining " + aliveArchers();
+      resume.focus();
+    }else{
+      last = performance.now();
+      ignoreInputUntil = last + 150;
+    }
+  }
+  document.getElementById("pause").onclick = () => setPaused(true);
+  resume.onclick = () => setPaused(false);
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.hidden) setPaused(true);
+  });
+
   UI.restart.addEventListener("click", ()=>{
     if(!G.started) return;
+    setPaused(false);
     reset();
   });
 
   addEventListener("keydown", (e)=>{
     if(!G.started || G.gameOver) return;
+    if(e.code==="KeyP" || e.code==="Escape"){
+      if(!e.repeat) setPaused(!paused);
+      return;
+    }
+    if(paused || e.target.tagName === "BUTTON") return;
     if(e.code==="Space" || e.code==="Enter"){
       e.preventDefault();
       fireVolley();
@@ -2144,6 +2240,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   }, {passive:false});
 
   function startGame(){
+    if(G.started) return;
     ensureAudio();
     if(audio.ctx && audio.ctx.state === "suspended"){
       audio.ctx.resume().catch(()=>{});
@@ -2170,11 +2267,15 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   // ===== Frame loop =====
   let last = performance.now();
   function frame(now){
-    const dt = Math.min(0.033, (now-last)/1000);
+    const dt = clamp((now-last)/1000,0,0.033);
     last = now;
+    if(paused){
+      requestAnimationFrame(frame);
+      return;
+    }
     G.t += dt;
 
-    update(dt);
+    if(G.started) update(dt);
     draw();
 
     requestAnimationFrame(frame);
