@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+ <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#091832"/><stop offset=".55" stop-color="#234486"/><stop offset="1" stop-color="#0b162d"/></linearGradient>
+ <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#ffffca"/><stop offset=".52" stop-color="#ffcf62"/><stop offset="1" stop-color="#c36a30"/></linearGradient>
+ <linearGradient id="wall" x2=".8" y2="1"><stop stop-color="#fff8dc"/><stop offset=".45" stop-color="#d4d6f4"/><stop offset="1" stop-color="#6b7bb2"/></linearGradient>
+ <path id="spire" d="M-33 0V-138H-44L0-234 44-138H33V0Z" fill="url(#wall)" stroke="#111c3b" stroke-width="10" stroke-linejoin="round"/>
+ <g id="turret">
+  <use href="#spire"/>
+  <path d="M-43-138L0-234 43-138Z" fill="#c92f45" stroke="#101e3e" stroke-width="8"/>
+  <path d="M0-219L-30-146H-12Z" fill="#ff9057"/><path d="M0-218L35-143H7Z" fill="#86234c"/>
+  <circle cy="-232" r="8" fill="#ffda82"/>
+  <path d="M-10-78V-103Q0-128 10-103V-78Z" fill="#172044"/>
+  <path d="M12-131H28V-20H12Z" fill="#455b98" opacity=".6"/>
+ </g>
+ <path id="star" d="M0-16L4-4 13 0 4 4 0 16-4 4-13 0-4-4Z" fill="#fff6c9"/>
+</defs>
+<rect width="512" height="512" fill="url(#dusk)"/>
+<circle cx="256" cy="252" r="200" fill="#111b3e" stroke="url(#gold)" stroke-width="8"/>
+<circle cx="256" cy="252" r="182" fill="url(#dusk)" stroke="#926143" stroke-width="3"/>
+<circle cx="256" cy="284" r="139" fill="url(#gold)"/>
+<use href="#star" x="149" y="143"/><use href="#star" x="369" y="164"/><use href="#star" x="109" y="221"/><use href="#star" x="405" y="236"/>
+<path d="M256 167V76" stroke="#ffdf93" stroke-width="7"/><path d="M260 79Q290 68 310 90T363 94L337 112 351 134Q323 140 302 120T260 114" fill="#ed3744" stroke="#330f36" stroke-width="4"/>
+<use href="#turret" transform="translate(256 380) scale(1.1)"/>
+<use href="#turret" transform="translate(158 363) scale(.8)"/><use href="#turret" transform="translate(354 363) scale(.8)"/>
+<path d="M119 307H148V327H174V307H202V327H231V307H281V327H310V307H338V327H364V307H393V366Q256 489 119 366Z" fill="url(#wall)" stroke="#121c3b" stroke-width="9"/>
+<path d="M129 357H383L361 379H151Z" fill="#7282aa"/><path d="M212 399V370Q256 291 300 370V399L256 419Z" fill="#111831" stroke="url(#gold)" stroke-width="8"/>
+<path d="M235 372L247 381 256 362 265 381 277 372 272 393H240Z" fill="url(#gold)"/>
+</svg>

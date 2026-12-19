@@ -2,11 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#101b31"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Oz Tower"/>
+<link rel="manifest" href="./manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="./icon-180.png"/>
+<link rel="icon" href="./icon-192.png"/>
 <title>Oz Tower Attack</title>
 <style>
   html,body{margin:0;height:100%;background:#0f1116;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto}
-  canvas{display:block;width:100vw;height:100vh;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
   /* ===== THIN TOP HUD (LANDSCAPE FRIENDLY) ===== */
   .hud{
@@ -92,7 +100,7 @@
   }
 
   .powerBtn{
-    width:36px;height:36px;border-radius:50%;
+    border-radius:50%;
     display:flex;align-items:center;justify-content:center;
     border:2px solid rgba(0,0,0,.25);
     box-shadow:0 2px 8px rgba(0,0,0,.20);
@@ -102,21 +110,20 @@
     cursor:pointer;
     flex:0 0 auto;
   }
-  .powerBtn.ready{ background:#ffffff; }
-  .powerBtn.cooldown{ background:#9aa0a6; }
-  .powerBtn.disabled{
-    background:#3b3f46;
-    opacity:.55;
-    filter:saturate(.2);
-    cursor:not-allowed;
+  .powerBtn{
+    box-sizing:border-box;width:46px;height:46px;padding:0 0 6px;
+    background:linear-gradient(#fff6d8,#dfa767);border:2px solid #ffdc87;
+    box-shadow:inset 0 -3px 5px #773b2066,0 2px 5px #040d22a6;
   }
-
-  .coolText{
-    position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
-    font-size:9px;font-weight:900;color:#e8ecff;
-    text-shadow:0 1px 2px rgba(0,0,0,.45);
-    pointer-events:none;
+  .powerBtn:disabled{cursor:default}
+  .powerBtn.spent{background:#374050;border-color:#586475}
+  .powerBtn.spent>span:first-child{filter:grayscale(1);opacity:.42}
+  .powerValue{
+    position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);
+    padding:2px 5px;background:#192039;border-radius:7px;color:#ffda81;
+    font:bold 10px/1 system-ui;border:1px solid #ab8545;
   }
+  .spent .powerValue{color:#ccc;border-color:#777}
 
   /* Log icon */
   .logIcon{
@@ -203,7 +210,6 @@
   @media (max-height: 420px) and (orientation: landscape){
     .hud{ font-size:11px; padding:5px 8px; }
     .row,.powerStack,.leftcol{ gap:6px; }
-    .powerBtn{ width:34px; height:34px; }
     .btn{ padding:4px 8px; font-size:11px; }
   }
 
@@ -239,6 +245,14 @@
     #victory{justify-content:flex-end;align-items:center}
     #victory .panel{width:40vw;margin:0}
   }
+  #castLabel{display:none}
+  #buildHud.boss #castLabel{display:block;font-size:11px;font-weight:700;margin-top:5px;
+    color:#ffdfa3;text-align:center;line-height:1.1}
+  #buildHud.boss #castLabel.warning{color:#fff;background:#9c213d;border-radius:5px;padding:3px}
+  @media(max-height:480px){
+    #buildHud.boss #castLabel{position:absolute;bottom:calc(100% + 4px);left:50%;
+      transform:translateX(-50%);white-space:nowrap;background:#271931ed;border-radius:6px;padding:4px 9px}
+  }
   #buildHud.boss{border-color:#ff8962;background:#321829f2}
   #buildHud.boss progress::-webkit-progress-value{background:linear-gradient(90deg,#c02d49,#ff8962)}
   #buildHud.boss progress::-moz-progress-bar{background:#ed544f}
@@ -254,11 +268,65 @@
     .statsSep{display:none}
     .statsPrimary{display:grid;grid-template-columns:auto auto;gap:3px 5px;font-size:0}
     .statsPrimary b,.statsPrimary span{font-size:11px}
-    .powerBtn{width:32px;height:32px}
   }
+  html,body{overscroll-behavior:none}
+  button,summary{touch-action:manipulation}
+  .hud{background:linear-gradient(#12243de8,#112139cf);border-color:#fbdf9b55;
+    padding:5px 9px 8px;top:max(5px,env(safe-area-inset-top));
+    left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
+  .overlay{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .panel{max-height:calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .brand img{border-radius:16px;width:65px;height:65px;box-shadow:0 4px 15px #060e24}
+  .brand .title{margin:0}
+  #overlay .brand .title{font-size:clamp(21px,5.9vw,30px);letter-spacing:0}
+  .brand .kicker{font-size:10px;margin-bottom:4px}
+  #offlineStatus{font-size:11px;color:#b7e5dc;margin-top:5px;display:block}
+  #installTips{line-height:1.55}
+  #installTips button{margin-top:6px}
+  #roundBonus{color:#ffdf95;font-weight:600}
+  .startBtn{min-height:44px}
+  .btn{min-height:40px;background:#263e61;border:1px solid #819dc4}
+  .settings{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 14px;font-size:14px;accent-color:#ffcf77}
+  .settings label{padding:8px 0}
+  #splash{position:fixed;inset:0;z-index:50;background:#0b162d;color:#ffde94;
+    display:grid;place-content:center;justify-items:center;gap:12px;font:bold 28px Georgia;
+    pointer-events:none;animation:arrive .7s ease both}
+  #splash img{border-radius:24px}
+  @keyframes arrive{0%,48%{opacity:1}100%{opacity:0;visibility:hidden}}
+  @media(prefers-reduced-motion:reduce){#splash{display:none}}
+  @media(max-width:560px){
+    .statsSecondary,.statsSep{display:none}
+    .statsPrimary{display:grid;grid-template-columns:auto auto;gap:4px 6px;font-size:0}
+    .statsPrimary b,.statsPrimary span{font-size:12px}
+    .statsPrimary #crowns{color:#ffda84;font-weight:800}
+    .hud{padding-inline:7px}
+    .row,.powerStack,.leftcol{gap:5px}
+    #pause{padding:4px 9px}
+    .startRow{gap:8px}
+    #overlay .startBtn{flex-grow:1}
+    .startBtn{padding-inline:12px}
+  }
+  @media(max-width:360px),(max-height:430px){
+    .powerBtn{width:44px;height:44px}
+    .hud{padding:3px 5px 6px}
+    .statsPrimary b,.statsPrimary span{font-size:11px}
+    #pause{padding-inline:6px}
+  }
+  @media(max-height:480px){
+    #buildHud{bottom:max(4px,env(safe-area-inset-bottom));padding:4px 10px}
+    #buildHud progress{margin-top:4px}
+    #victory .panel{width:min(45vw,375px)}
+    .panel{padding:13px}
+    .brand{margin-bottom:6px}
+    .brand img{width:44px;height:44px;border-radius:10px}
+  }
+  @media(display-mode:standalone),(display-mode:fullscreen){#installTips,#installNow{display:none}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" width="116" height="116" alt="">Oz Tower Attack</div>
 <canvas id="c"></canvas>
 
 <div class="hud">
@@ -266,12 +334,12 @@
     <div class="leftcol">
    <div class="statsLine">
   <div class="statsPrimary">
-    <b data-full="Wave:" data-short="W:">Wave:</b>
+    <b data-full="Wave:" data-short="Wave:">Wave:</b>
     <span id="wave">1</span>
 
     <i class="statsSep">&nbsp; | &nbsp;</i>
 
-    <b data-full="Crowns:" data-short="Score:">Crowns:</b>
+    <b data-full="Crowns:" data-short="Crowns:">Crowns:</b>
     <span id="crowns">0</span>
   </div>
 
@@ -298,20 +366,15 @@
     </div>
 
     <div class="powerStack">
-      <div id="logBtn" class="powerBtn ready" title="Roll Log">
-        <div class="logIcon"></div>
-        <div id="logCd" class="coolText"></div>
-      </div>
-
-      <div id="oilBtn" class="powerBtn ready" title="Dump Oil">
-        <div class="oilIcon"></div>
-        <div id="oilCd" class="coolText"></div>
-      </div>
-
-      <div id="rockBtn" class="powerBtn ready" title="Throw Rocks">
-        <div class="rockIcon"></div>
-        <div id="rockCd" class="coolText"></div>
-      </div>
+      <button type="button" id="logBtn" class="powerBtn" aria-label="Roll log">
+        <span class="logIcon"></span><span class="powerValue"></span>
+      </button>
+      <button type="button" id="oilBtn" class="powerBtn" aria-label="Pour oil">
+        <span class="oilIcon"></span><span class="powerValue"></span>
+      </button>
+      <button type="button" id="rockBtn" class="powerBtn" aria-label="Throw rocks">
+        <span class="rockIcon"></span><span class="powerValue"></span>
+      </button>
     </div>
   </div>
 </div>
@@ -319,6 +382,7 @@
 <div id="buildHud" hidden>
   <div><b id="castleName"></b><span id="buildText"></span></div>
   <progress id="construction" value="0" max="100" aria-label="Castle construction"></progress>
+  <span id="castLabel" role="status"></span>
 </div>
 <div id="victory" class="overlay" style="display:none" role="dialog" aria-labelledby="wonTitle">
   <div class="panel">
@@ -327,6 +391,7 @@
     <p class="sub" id="wonStats"><span id="towersStanding"></span> of 3 towers standing<br>
       <b id="wonCrowns"></b> · Best <span class="campaignBest"></span>
     </p>
+    <p class="sub" id="roundBonus"></p>
     <div id="finalRecords" hidden>
       <p class="recordHeading">Campaign high scores</p>
       <p class="muted">Best total per campaign in this browser</p>
@@ -343,12 +408,14 @@
   <div class="panel" style="max-width:410px">
     <h2 class="title" id="pauseTitle">Game paused</h2>
     <p class="sub" id="pauseStats"></p>
-    <div style="display:flex;gap:20px;margin:14px 0 20px;font-size:14px;accent-color:#ffcf77">
+    <div class="settings">
       <label><input id="music" type="checkbox" checked> Music</label>
       <label><input id="effects" type="checkbox" checked> Sound effects</label>
+      <label id="hapticSetting" hidden><input id="haptics" type="checkbox" checked> Vibration</label>
     </div>
     <div class="startRow">
       <button class="startBtn" id="resume">Resume</button>
+      <button id="fullscreen" class="startBtn secondary" hidden>Full screen</button>
       <button class="startBtn" id="restart" style="background:transparent;color:inherit">Restart campaign</button>
       <button class="startBtn secondary home">Main menu</button>
     </div>
@@ -358,12 +425,23 @@
 <!-- START OVERLAY -->
 <div id="overlay" class="overlay">
   <div class="panel">
-    <h1 class="title">Oz Tower Attack</h1>
+    <div class="brand">
+      <img src="icon-192.png" alt="">
+      <div><p class="kicker">The ten castles</p><h1 class="title">Oz Tower Attack</h1>
+        <span id="offlineStatus" role="status"></span>
+      </div>
+    </div>
     <p class="sub">Defend your towers through 10 rounds. When construction reaches 100%, defeat the commander to secure the castle. Keep at least one tower standing.</p>
-    <p class="sub"><b>Tap or click to shoot.</b> Aim above the approaching knights and use your powers when they close in.</p>
+    <p class="sub"><b>Tap to shoot, or hold and drag to keep firing.</b> Aim above the knights. Each power works once per round. Save all three for 55 bonus crowns on victory.</p>
     <div class="startRow">
       <button id="startBtn" class="startBtn">Start campaign</button>
     </div>
+    <details id="installTips"><summary>Install on your phone</summary>
+      <p>On iPhone or iPad, open in Safari and tap Share → Add to Home Screen. Enable Open as Web App if shown, then tap Add.</p>
+      <p>On Android, open in Chrome and choose Menu → Add to Home screen → Install. Launch from your home screen for app view.</p>
+      <p>Wait for “Ready offline” before disconnecting. Scores stay in this browser or installed app.</p>
+      <button id="installNow" class="startBtn secondary" hidden>Install Oz Tower</button>
+    </details>
     <details id="records">
       <summary>High scores <span id="menuBest"></span></summary>
       <p class="muted">Top 10 in this browser · Best crown total per campaign</p>
@@ -373,13 +451,14 @@
     <ul class="bullets">
       <li>Each round starts with fresh towers and powers. Clear all 10 castles to win. Losing all three towers ends your campaign. Your next game starts at round 1, wave 1.</li>
       <li>Stop ladder carriers before they reach the top or you lose the tower. Watch for cavalry charges and heavy rams.</li>
-      <li>The boss replaces the current wave. Powers take a chunk of boss health. Keep shooting until the red bar is empty.</li>
+      <li>The boss replaces the current wave. A warning announces each boss power. Keep shooting until the red bar is empty. Expect a faster final assault at Ironcliff and Crownfall.</li>
       <li>Enemies attack the rightmost standing tower first. Each surviving archer shoots once per volley.</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
       <li>Earn <b>one crown per hit for each enemy defeated by the same volley</b>. Hits on survivors count too. Three hits and two defeats earn six crowns. No defeat earns zero.</li>
       <li>Crowns carry over through all 10 rounds. Each campaign gets one high score.</li>
-      <li><b>Log</b> (60s) rolls from the front tower to the right edge, crushing enemies in its path. <b>Oil</b> (45s) burns enemies near the rightmost tower.</li>
-      <li><b>Rocks</b> (30s) throws 3 rocks that land in the back 1/4 and kill on impact.</li>
+      <li>Each power works <b>once per round</b>. Defeat the boss to earn bonus crowns for unused powers. Save oil for +10, rocks for +15 and the log for +30.</li>
+      <li><b>Log</b> rolls from the front tower to the right edge, crushing enemies in its path. <b>Oil</b> burns enemies near the rightmost tower.</li>
+      <li><b>Rocks</b> sends 3 rocks that land in the back 1/4 and kill on impact.</li>
       <li>Get <b>1.5× damage</b> after <b>3</b> consecutive <b>3-hit volleys</b>.</li>
       <li><b>Keyboard:</b> Space/Enter fires, 1=Log, 2=Oil, 3=Rocks. P or Esc pauses.</li>
       <li><b>Drag</b> after tapping to adjust aim.</li>
@@ -413,6 +492,47 @@
     return;
   }
 
+  const offlineStatus=document.getElementById("offlineStatus");
+  const installNow=document.getElementById("installNow");
+  const installTips=document.getElementById("installTips");
+  const fullscreen=document.getElementById("fullscreen");
+  const haptics=document.getElementById("haptics");
+  document.getElementById("hapticSetting").hidden=!navigator.vibrate;
+  function vibrate(pattern){
+    if(haptics.checked && navigator.vibrate) navigator.vibrate(pattern);
+  }
+  if(document.fullscreenEnabled){
+    fullscreen.hidden=false;
+    fullscreen.onclick=async()=>{
+      try{
+        if(document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      }catch(_){fullscreen.hidden=true;}
+    };
+    document.addEventListener("fullscreenchange",()=>{
+      fullscreen.textContent=document.fullscreenElement?"Exit full screen":"Full screen";
+    });
+  }
+  let installPrompt;
+  if(navigator.standalone) installTips.hidden=true;
+  addEventListener("beforeinstallprompt",event=>{
+    event.preventDefault();
+    installPrompt=event;
+    installNow.hidden=false;
+  });
+  installNow.onclick=async()=>{
+    if(!installPrompt) return;
+    installNow.hidden=true;
+    await installPrompt.prompt();
+    installPrompt=null;
+  };
+  addEventListener("appinstalled",()=>{installTips.hidden=true;});
+  if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+    navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready)
+      .then(()=>{offlineStatus.textContent="✓ Ready offline";})
+      .catch(()=>{offlineStatus.textContent="Offline play unavailable";});
+  }
+
   // Keep the old hit-based round records separate from campaign scores.
   const CAMPAIGN_KEY="oz_tower_attack_volley_campaigns_v1";
   const byScore=(a,b)=>b.score-a.score || b.started-a.started;
@@ -435,11 +555,16 @@
   }
 
   function awardCrowns(hits,defeats){
-    G.crowns+=hits*defeats.length;
-    UI.crowns.textContent=String(G.crowns);
+    addCrowns(hits*defeats.length);
     for(const death of defeats){
       G.crownPops.push({x:death.x,y:death.y-95,count:hits,life:1.05});
     }
+  }
+
+  function addCrowns(amount){
+    if(!amount) return;
+    G.crowns+=amount;
+    UI.crowns.textContent=String(G.crowns);
     // Replace this campaign’s entry as the player earns crowns across rounds.
     campaigns=campaigns.filter(r=>r.id!==G.runId);
     campaigns.push({id:G.runId,score:G.crowns,started:G.runStarted});
@@ -476,6 +601,7 @@
     buildHud: document.getElementById("buildHud"),
     construction: document.getElementById("construction"),
     buildText: document.getElementById("buildText"),
+    castLabel: document.getElementById("castLabel"),
     castleName: document.getElementById("castleName"),
     victory: document.getElementById("victory"),
     advance: document.getElementById("advance"),
@@ -486,11 +612,8 @@
     streak: document.getElementById("streak"),
     restart: document.getElementById("restart"),
     logBtn: document.getElementById("logBtn"),
-    logCd: document.getElementById("logCd"),
     oilBtn: document.getElementById("oilBtn"),
-    oilCd: document.getElementById("oilCd"),
     rockBtn: document.getElementById("rockBtn"),
-    rockCd: document.getElementById("rockCd"),
     overlay: document.getElementById("overlay"),
     startBtn: document.getElementById("startBtn"),
 
@@ -514,7 +637,41 @@
     canvas.style.height = innerHeight+"px";
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
-  addEventListener("resize", ()=>{ resize(); layout(); draw(); }, {passive:true});
+  addEventListener("resize", ()=>{
+    const oldW=parseFloat(canvas.style.width), oldH=parseFloat(canvas.style.height);
+    const oldFront=rightmostAliveTower()?.x;
+    const oldFloor=G.groundY;
+    resize();
+    layout();
+    if(G.started && oldFront && (oldW!==innerWidth || oldH!==innerHeight)){
+      // Preserve progress along the lane when switching between portrait and landscape.
+      const front=rightmostAliveTower().x;
+      const ratio=(innerWidth-front)/(oldW-oldFront);
+      const laneX=x=>front+(x-oldFront)*ratio;
+      const vertical=G.groundY/oldFloor;
+      for(const e of G.enemies){
+        const reachX=reach[e.type]||18;
+        const stop=front+rightmostAliveTower().w/2+reachX;
+        e.x=e.attack ? stop : Math.max(stop,laneX(e.x));
+        if(e===G.boss) e.x=Math.min(e.x,innerWidth-35);
+        e.y*=vertical;
+        e.speed*=e===G.boss ? ratio : approachPace(innerWidth)/approachPace(oldW);
+      }
+      if(G.aimActive){G.aimX=laneX(G.aimX);G.aimY*=vertical;}
+      for(const arrow of G.arrows){
+        arrow.x=laneX(arrow.x);arrow.vx*=ratio;
+        arrow.y*=vertical;arrow.vy*=vertical;arrow.g*=vertical;arrow.trail=[];
+      }
+      for(const rock of G.rocks){
+        rock.x=laneX(rock.x);rock.target*=innerWidth/oldW;
+        rock.startX=laneX(rock.startX);rock.startY*=vertical;rock.y*=vertical;
+      }
+      if(G.logActive){G.logX=laneX(G.logX);G.logV*=ratio;}
+      if(G.oilActive){G.oilX=front+rightmostAliveTower().w/2+26;G.oilHeight=towerHeight(rightmostAliveTower())+10;}
+      for(const arrow of G.stuckArrows){arrow.x=laneX(arrow.x);arrow.y=G.groundY-2;}
+    }
+    draw();
+  }, {passive:true});
   resize();
 
   // roundRect polyfill (Safari)
@@ -769,7 +926,7 @@
     shakeMag: 0,
 
     // Log power
-    logCooldown: 0,
+    used:new Set(),
     logActive: false,
     logX: 0,
     logRadius: 24,
@@ -778,15 +935,11 @@
     logRot: 0,
 
     // Oil power
-    oilCooldown: 0,
     oilActive: false,
     oilT: 0,
     oilX: 0,
     oilY: 0,
     oilR: 76,
-
-    // Rocks power
-    rockCooldown: 0,
 
     towers: [
       { id:"A", hp:100, maxH:245, w:52, x:0, baseY:0, archers:[] },
@@ -1050,6 +1203,7 @@
     return "brute";
   }
 
+  const approachPace=w=>Math.max(1,(w*.81+160)/610);
   function makeEnemy(w,type=chooseTypeForWave(w)){
     const W = innerWidth;
     const T = ENEMY[type];
@@ -1059,7 +1213,7 @@
 
     const baseSpd = 36 + (w-1)*3.2;
     // Keep approach time within the construction deadline on wide screens.
-    const pace = Math.max(1,(W*.81+160)/610);
+    const pace = approachPace(W);
     const speed = baseSpd * pace * T.spdMul * (0.85 + Math.random()*0.25);
 
     const scale = (type==="brute") ? 2.0 : 1.0;
@@ -1132,15 +1286,31 @@ function makeArcher(towerIndex){
     {name:"Crownfall", seconds:76, roof:"#942531", commander:
       {name:"The Crimson Emperor",color:"#c62335",shade:"#481734",crest:9,period:1.18,force:22}}
   ];
+  const bossPowers=[
+    {name:"Wild Bloom",effect:"Restores 6% health",color:"#8dff9e",period:8},
+    {name:"Ember Orb",effect:"Burns the front tower",color:"#ff9c43",period:7},
+    {name:"Whiteout",effect:"Slows archer reloads",color:"#99ebff",period:7.5},
+    {name:"Thunderbolt",effect:"Strikes the front tower",color:"#b8ceff",period:6.5},
+    {name:"Eclipse",effect:"Halves arrow damage",color:"#df9aff",period:7},
+    {name:"Solar Rush",effect:"Double speed and attacks",color:"#ffde63",period:6.5},
+    {name:"Thorn Guard",effect:"Calls two guards",color:"#ff8fb8",period:8},
+    {name:"Glacial Ward",effect:"Armor and slower reloads",color:"#81fffb",period:7},
+    {name:"Iron Legion",effect:"Calls cavalry and charges",color:"#c3dcff",period:6},
+    {name:"Blood Moon",effect:"Meteor strike and fury",color:"#ff6d50",period:5.5}
+  ];
   const currentCastle=()=>castles[G.level-1];
-  // Increase the opening enemy tier every two rounds. Within a round, each
-  // additional wave still increases the tier as before.
-  const firstWave=()=>Math.ceil(G.level/2);
+  // The last two castles start at round eight's tier, then accelerate in the
+  // final fifth. Their commanders also gain health, attack speed and new powers.
+  const firstWave=()=>Math.min(4,Math.ceil(G.level/2));
   const localWave=()=>G.wave-firstWave()+1;
+  // The campaign numbers its castles separately from waves within a castle.
+  const siegeTier=()=>clamp(Math.max(G.level,localWave())-8,0,2);
+  const finalRush=()=>G.build>=.8 ? siegeTier() : 0;
   const roundLabel=()=>"Round "+G.level+"/"+castles.length;
 
   // Siege units occupy existing spawn slots. The first wave introduces all three.
   function waveUnit(slot){
+    if(finalRush() && slot%5===2) return finalRush()===2 ? "cavalry" : "shield";
     if(slot===1) return "ladder";
     if(slot===3) return "ram";
     if(slot===5) return "cavalry";
@@ -1153,12 +1323,15 @@ function makeArcher(towerIndex){
     const commander=currentCastle().commander;
     const boss=makeEnemy(G.wave,"boss");
     const scale=1.88+.045*commander.crest;
-    const hp=Math.round((26+(G.wave-1)*1.7)*(16.5+G.level*1.5));
+    const tier=siegeTier(), power=bossPowers[commander.crest];
+    const hp=Math.round((26+(G.wave-1)*1.7)*(16.5+G.level*1.5)*(1+tier*.12));
     const x=innerWidth-44;
     const speed=Math.max(25,(x-rightmostAliveTower().x-50)/(10-.26*commander.crest));
-    Object.assign(boss,{x,scale,speed,hp,hpMax:hp,commander,atkCd:commander.period,
+    Object.assign(boss,{x,scale,speed,hp,hpMax:hp,commander,atkCd:commander.period*(1-.08*tier),
+      power,castAt:G.t+3.6-.25*tier,castStart:null,activeUntil:0,casts:0,
       atkT:commander.period,blows:0,flash:0,strideLength:clamp(24+speed/scale*.2,25,40)});
     G.boss=boss;
+    vibrate([32,55,32]);
     G.enemies=[boss];
     G.waveClearT=0;
     G.bossStart=G.t;
@@ -1171,6 +1344,48 @@ function makeArcher(towerIndex){
         note("effects",f*2,now+i*.22,.65,.15,"sine",f*2,.05);
       }
     }
+  }
+
+  function powerActive(boss,...crests){
+    return boss?.state==="alive" && G.t<boss.activeUntil && crests.includes(boss.commander.crest);
+  }
+
+  function updateBossPower(){
+    const b=G.boss;
+    if(b?.state!=="alive" || !aliveArchers()) return;
+    const left=b.castAt-G.t;
+    if(left>1.5) return;
+    if(!b.warning){
+      b.warning=true;
+      beep({freq:185,endFreq:440,dur:.45,gain:.09});
+    }
+    if(left>0) return;
+    b.warning=false;
+    b.casts++;
+    b.castStart=G.t;
+    b.activeUntil=G.t+2.4;
+    b.castAt=G.t+b.power.period;
+    b.castTarget=rightmostAliveTower();
+    function summon(type,offset){
+      const unit=makeEnemy(G.wave,type);
+      unit.x=Math.min(innerWidth+30,b.x+offset);
+      unit.hp=unit.hpMax=Math.round(unit.hpMax*.55);
+      G.enemies.push(unit);
+    }
+    // Timed chill, armor and haste are applied in the normal combat updates.
+    switch(b.commander.crest){
+      case 0: b.hp=Math.min(b.hpMax,b.hp+Math.ceil(b.hpMax*.06)); break;
+      case 1: damageRightmostTower(10); break;
+      case 3: damageRightmostTower(16); break;
+      case 6: summon("scout",32);summon("soldier",82);break;
+      case 8: summon("cavalry",50);break;
+      case 9:
+        damageRightmostTower(b.hp<b.hpMax*.5?26:18);
+        if(b.hp<b.hpMax*.5) b.castAt-=1;
+        break;
+    }
+    vibrate(24);
+    beep({freq:330,endFreq:85,dur:.42,gain:.13});
   }
 
   function updateRound(){
@@ -1189,9 +1404,17 @@ function makeArcher(towerIndex){
     if(UI.buildHud.hidden!==hidden) UI.buildHud.hidden=hidden;
     if(UI.buildHud.hidden) return;
     const boss=G.boss;
+    if(boss){
+      const warning=boss.castAt-G.t<=1.5 && boss.state==="alive";
+      const label=boss.state!=="alive" ? "Commander defeated" :
+        (warning?"Incoming · ":"")+boss.power.name+" · "+boss.power.effect;
+      if(UI.castLabel.textContent!==label) UI.castLabel.textContent=label;
+      UI.castLabel.classList.toggle("warning",warning);
+    }
     const pct=boss ? Math.ceil(100*Math.max(0,boss.hp)/boss.hpMax) : Math.floor(G.build*100);
     const name=boss ? "Boss · "+boss.commander.name : roundLabel()+" · "+currentCastle().name;
-    const text=boss ? (pct ? pct+"% HP" : "Defeated") : pct+"% built";
+    const text=boss ? (pct ? pct+"% HP" : "Defeated") :
+      pct+(finalRush()?"% · Rush":"% built");
     if(UI.castleName.textContent!==name){
       UI.castleName.textContent=name;
       UI.buildHud.classList.toggle("boss",!!boss);
@@ -1237,7 +1460,15 @@ function makeArcher(towerIndex){
   }
 
   function finishCastle(){
+    if(G.gameOver) return;
     resolveVolleysIfReady(true);
+    const saved=powers.filter(p=>!G.used.has(p.key));
+    const bonus=unusedBonus();
+    addCrowns(bonus);
+    const summary=document.getElementById("roundBonus");
+    summary.textContent=bonus ? "Unused powers  +"+bonus+" crowns" : "All powers used · No bonus";
+    if(bonus) summary.append(document.createElement("br"),saved.map(p=>p.name+" +"+p.value).join(" · "));
+    vibrate([40,60,70]);
     G.victoryAt=G.t;
     G.won=G.gameOver=true;
     UI.buildHud.hidden=true;
@@ -1275,40 +1506,29 @@ function makeArcher(towerIndex){
     G.waveClearT = 0;
   }
 
-  // ===== Buttons UI =====
-  function setPowerButtonUI(btn, cdEl, ready){
-    const disabled = (!G.started || G.gameOver || aliveArchers()<=0);
-    btn.classList.toggle("disabled", disabled);
-    btn.classList.toggle("ready", ready && !disabled);
-    btn.classList.toggle("cooldown", !ready || disabled);
-    if(ready && !disabled) cdEl.textContent = "";
-  }
-
-  function setLogButtonUI(){
-    const ready = (G.logCooldown <= 0 && !G.logActive && aliveArchers()>0 && G.started && !G.gameOver);
-    setPowerButtonUI(UI.logBtn, UI.logCd, ready);
-    if(!ready){
-      const sec = Math.ceil(G.logCooldown);
-      UI.logCd.textContent = (G.logCooldown > 0) ? `${sec}s` : "";
+  const powers=[
+    {key:"oil", name:"Oil", value:10, button:UI.oilBtn, activate:activateOil},
+    {key:"rock",name:"Rocks",value:15,button:UI.rockBtn,activate:activateRocks},
+    {key:"log", name:"Log", value:30, button:UI.logBtn, activate:activateLog}
+  ];
+  const unusedBonus=()=>powers.reduce((sum,p)=>sum+(G.used.has(p.key)?0:p.value),0);
+  function refreshPowers(){
+    for(const {button,key,value,name} of powers){
+      const spent=G.used.has(key);
+      button.disabled=spent || !G.started || G.gameOver;
+      button.classList.toggle("spent",spent);
+      button.querySelector(".powerValue").textContent=spent?"Used":"+"+value;
+      button.title=name+(spent?" · Used this round":" · Save for +"+value+" crowns");
+      button.setAttribute("aria-label",button.title);
     }
   }
-
-  function setOilButtonUI(){
-    const ready = (G.oilCooldown <= 0 && !G.oilActive && aliveArchers()>0 && G.started && !G.gameOver);
-    setPowerButtonUI(UI.oilBtn, UI.oilCd, ready);
-    if(!ready){
-      const sec = Math.ceil(G.oilCooldown);
-      UI.oilCd.textContent = (G.oilCooldown > 0) ? `${sec}s` : "";
-    }
-  }
-
-  function setRockButtonUI(){
-    const ready = (G.rockCooldown <= 0 && aliveArchers()>0 && G.started && !G.gameOver);
-    setPowerButtonUI(UI.rockBtn, UI.rockCd, ready);
-    if(!ready){
-      const sec = Math.ceil(G.rockCooldown);
-      UI.rockCd.textContent = (G.rockCooldown > 0) ? `${sec}s` : "";
-    }
+  function spendPower(key){
+    if(!G.started || G.gameOver || paused || G.used.has(key) || !rightmostAliveTower() ||
+       (G.boss && G.boss.state!=="alive")) return false;
+    G.used.add(key);
+    refreshPowers();
+    vibrate(32);
+    return true;
   }
 
   function reset(){
@@ -1341,16 +1561,14 @@ function makeArcher(towerIndex){
     G.shakeT = 0;
     G.shakeMag = 0;
 
-    G.logCooldown = 0;
+    G.used.clear();
     G.logActive = false;
     G.logX = 0;
     G.logRot = 0;
 
-    G.oilCooldown = 0;
     G.oilActive = false;
     G.oilT = 0;
 
-    G.rockCooldown = 0;
 
     G.defeatAt=null;
     for(const t of G.towers) resetTower(t);
@@ -1370,9 +1588,7 @@ function makeArcher(towerIndex){
     startWave(firstWave());
     progressHud();
 
-    setLogButtonUI();
-    setOilButtonUI();
-    setRockButtonUI();
+    refreshPowers();
 
     UI.endOverlay.style.display = "none";
   }
@@ -1535,6 +1751,82 @@ function showEndScreen(){
     ctx.restore();
     beam(1,-40,-7,-32,7,"#3f3747");beam(-7,-32,-4,-21,6,"#292334");
     beam(-10,-21,-2,-21,3,"#b48b60");
+    ctx.restore();
+  }
+
+  function drawBossPower(b){
+    if(b.state!=="alive") return;
+    const until=b.castAt-G.t, age=b.castStart===null ? Infinity : G.t-b.castStart;
+    const charging=until<=1.5;
+    if(!charging && age>2.4) return;
+    const crest=b.commander.crest, color=b.power.color;
+    const tower=charging ? rightmostAliveTower() : b.castTarget;
+    if(!tower) return;
+    const tx=tower.x, ty=tower.baseY-towerHeight(tower)-14;
+    const x=b.x, y=b.y-35*b.scale;
+    ctx.save();
+    ctx.lineCap="round";
+    const ring=(u,v,r,alpha)=>{
+      ctx.strokeStyle=color;ctx.globalAlpha=alpha;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(u,v,r,0,Math.PI*2);ctx.stroke();
+    };
+    const ranged=[1,3,9].includes(crest);
+    if(charging){
+      const f=1-until/1.5;
+      ring(x,y,35+22*f,.5);
+      for(let i=0;i<10;i++){
+        const a=G.t*3+i*Math.PI/5;
+        fxOval(x+Math.cos(a)*48,y+Math.sin(a)*48,2+f*2,2+f*2,color);
+      }
+      if(ranged){
+        ring(tx,ty,32-16*f,.9);
+        const t=f*f;
+        const sx=crest===9?tx+140:x,sy=crest===9?-25:y;
+        if(crest!==3){
+          for(let i=0;i<12;i++){
+            const k=Math.max(0,t-i*.018), r=(11-i)*.9+1;
+            fxOval(sx+(tx-sx)*k,sy+(ty-sy)*k-Math.sin(k*Math.PI)*65,r,r,i===0?"#fffddd":color);
+          }
+        }
+      }
+    }else if(ranged){
+      if(age<.45 && crest===3){
+        for(let i=0;i<13;i++){
+          const offset=j=>j===13?0:Math.sin(j*71+Math.floor(age*16))*12;
+          for(const [w,c] of [[7,color],[2,"#ffffff"]]){
+            beam(tx+offset(i),ty*i/13,tx+offset(i+1),ty*(i+1)/13,w,c);
+          }
+        }
+      }
+      if(age<.7) ring(tx,ty,age*83,1-age/.7);
+    }
+    if(!charging){
+      ctx.globalAlpha=clamp((2.4-age)*2,0,1);
+      if(crest===2 || crest===7){
+        for(const t of G.towers) if(t.hp>0){
+          const v=t.baseY-towerHeight(t)-38;
+          fxOval(t.x,v,20,29,"#80dbff55");
+          for(let i=0;i<6;i++){
+            const a=i*Math.PI/3;
+            beam(t.x,v-33,t.x+Math.cos(a)*7,v-33+Math.sin(a)*7,2,color);
+          }
+        }
+      }
+      if(crest===4 || crest===7){
+        fxOval(x,y,46,74,color+"40");
+        ctx.beginPath();ctx.ellipse(x,y,46,74,0,0,Math.PI*2);
+        ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+      }
+      if(crest===0 || crest===6 || [5,8,9].includes(crest)){
+        for(let i=0;i<16;i++){
+          const a=(age*.82+i*.618)%1;
+          const u=x+Math.sin(i*8+age)*42,v=b.y-a*134;
+          if(crest===0){
+            beam(u-4,v,u+4,v,2,color);beam(u,v-4,u,v+4,2,color);
+          }else beam(u,v,u+10,v+7,2,color);
+        }
+      }
+    }
     ctx.restore();
   }
 
@@ -2114,7 +2406,10 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
   function damageEnemy(e, amount, causeVolleyId){
     if(e.state!=="alive") return;
-    if(e.type==="boss") e.flash=.08;
+    if(e.type==="boss"){
+      if(powerActive(e,4,7)) amount*=.5;
+      e.flash=.08;
+    }
     else e.stunT = Math.max(e.stunT, 0.10);
     e.hp -= amount;
     sfxHit();
@@ -2125,23 +2420,16 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
   // ===== Powers =====
   function activateLog(){
-    if(!G.started || G.gameOver) return;
-    if(G.logCooldown > 0 || G.logActive) return;
-    if(aliveArchers()<=0) return;
-
-    const tower = rightmostAliveTower();
-    if(!tower) return;
+    if(!spendPower("log")) return;
+    const tower=rightmostAliveTower();
     G.logCast++;
-    G.logCooldown = 60;
     G.logActive = true;
     G.logX = tower.x + tower.w/2 + G.logRadius*.86;
     G.logV = Math.max(160,(innerWidth-G.logX+G.logRadius)/1.55);
     G.logRot = 0;
-    setLogButtonUI();
   }
 
   function updateLog(dt){
-    if(G.logCooldown > 0) G.logCooldown = Math.max(0, G.logCooldown - dt);
 
     if(G.logActive){
       const radius = G.logRadius*.86;
@@ -2157,23 +2445,15 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       if(G.logX-radius>innerWidth) G.logActive = false;
     }
 
-    setLogButtonUI();
   }
 
   function activateOil(){
-    if(!G.started || G.gameOver) return;
-    if(G.oilCooldown > 0 || G.oilActive) return;
-    if(aliveArchers()>0){
-      const t = rightmostAliveTower();
-      if(!t) return;
-
-      G.oilX = t.x + t.w/2 + 26;
-      G.oilHeight = towerHeight(t)+10;
-      G.oilT = 5.32;
-      G.oilActive = true;
-      G.oilCooldown = 45;
-      setOilButtonUI();
-    }
+    if(!spendPower("oil")) return;
+    const t=rightmostAliveTower();
+    G.oilX=t.x+t.w/2+26;
+    G.oilHeight=towerHeight(t)+10;
+    G.oilT=5.32;
+    G.oilActive=true;
   }
 
   function oilSpread(){
@@ -2181,7 +2461,6 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
   }
 
   function updateOil(dt){
-    if(G.oilCooldown > 0) G.oilCooldown = Math.max(0, G.oilCooldown - dt);
 
     if(G.oilActive){
       G.oilT -= dt;
@@ -2201,17 +2480,11 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       }
     }
 
-    setOilButtonUI();
   }
 
   function activateRocks(){
-    if(!G.started || G.gameOver) return;
-    if(G.rockCooldown > 0) return;
-    if(aliveArchers()<=0) return;
-
-    const t = rightmostAliveTower();
-    if(!t) return;
-
+    if(!spendPower("rock")) return;
+    const t=rightmostAliveTower();
     const startX = t.x + t.w/2 + 6;
     const startY = (t.baseY - towerHeight(t)) - 18;
 
@@ -2223,12 +2496,9 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
         flight:.84+i*.065, age:-i*.18, hit:false
       });
     }
-    G.rockCooldown = 30;
-    setRockButtonUI();
   }
 
   function updateRocks(dt){
-    G.rockCooldown=Math.max(0,G.rockCooldown-dt);
     for(const r of G.rocks){
       r.age+=dt;
       if(r.age<0 || r.hit) continue;
@@ -2247,7 +2517,6 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       }
     }
     G.rocks=G.rocks.filter(r=>r.age<r.flight+.55);
-    setRockButtonUI();
   }
 
   // ===== Background & FX =====
@@ -2968,7 +3237,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       }
       return;
     }
-for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
+    const reloadSpeed=powerActive(G.boss,2,7) ? .5 : 1;
+    for(const a of G.archers) a.cooldown=Math.max(0,a.cooldown-dt*reloadSpeed);
      // ✅ always animate archers (even on game over)
   for(const a of G.archers){
     if(!a.alive) { a.animState = "idle"; a.anim = 0; continue; }
@@ -2994,6 +3264,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       return;
     }
 
+    if(aiming && G.archers.some(a=>a.alive && a.cooldown===0)) fireVolley();
     if(G.shakeT > 0){
       G.shakeT = Math.max(0, G.shakeT - dt);
       if(G.shakeT === 0) G.shakeMag = 0;
@@ -3004,13 +3275,16 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         G.enemies.push(makeEnemy(G.wave,waveUnit(G.spawnedThisWave)));
         G.spawnedThisWave++;
         const base = 0.75 - Math.min(0.40, (G.wave-1)*0.02);
-        G.nextSpawn = base * (0.85 + Math.random()*0.3);
+        const rush=finalRush();
+        const interval=rush ? 1-.12*rush : siegeTier() ? 1.07 : 1;
+        G.nextSpawn=base*rand(.85,1.15)*interval;
       }
     }
 
     updateLog(dt);
     updateOil(dt);
     updateRocks(dt);
+    updateBossPower();
 
     const t = rightmostAliveTower();
 
@@ -3046,10 +3320,11 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         continue;
       }
 
+      const haste=e.type==="boss" && powerActive(e,5,8,9) ? 2 : 1;
       if(t && t.hp>0 && e.x <= stopX){
         e.attack = true;
         e.brace = Math.min(1,e.brace+dt*7);
-        e.atkT -= dt;
+        e.atkT -= dt*haste;
         if(e.atkT <= 0){
           e.atkT = e.atkCd;
           const T = ENEMY[e.type];
@@ -3065,7 +3340,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         }
       } else {
         e.attack = false;
-        const distance=Math.min(e.speed*dt,t?.hp>0 ? e.x-stopX : Infinity);
+        const distance=Math.min(e.speed*dt*haste,t?.hp>0 ? e.x-stopX : Infinity);
         e.travel+=distance;
         e.x-=distance;
         e.gait=(e.gait+distance/(e.scale*e.strideLength))%1;
@@ -3302,7 +3577,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     }
     ctx.globalAlpha = 1;
 
-    if(G.boss && !G.gameOver) drawBossIntro();
+    if(G.boss && !G.gameOver){drawBossPower(G.boss);drawBossIntro();}
 
     // crown pops
     for(const c of G.crownPops){
@@ -3325,6 +3600,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     if(paused || performance.now() < ignoreInputUntil) return;
     if(!G.started || G.gameOver) return;
     ev.preventDefault();
+    if(!ev.isPrimary) return;
     aiming = true;
     try{ canvas.setPointerCapture(ev.pointerId); }catch(_){}
     const {x,y} = canvasXY(ev);
@@ -3335,30 +3611,20 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   }, {passive:false});
 
   canvas.addEventListener("pointermove", (ev)=>{
-    if(paused || !G.started || G.gameOver || !aiming) return;
+    if(!ev.isPrimary || paused || !G.started || G.gameOver || !aiming) return;
     const {x,y} = canvasXY(ev);
     G.aimX = x;
     G.aimY = y;
     G.aimActive = true;
   }, {passive:true});
 
-  canvas.addEventListener("pointerup", ()=>{ aiming = false; }, {passive:true});
-  canvas.addEventListener("pointercancel", ()=>{ aiming = false; }, {passive:true});
+  for(const name of ["pointerup","pointercancel","lostpointercapture"]){
+    canvas.addEventListener(name,ev=>{if(ev.isPrimary) aiming=false;});
+  }
+  addEventListener("blur",()=>{aiming=false;});
+  canvas.addEventListener("contextmenu",event=>event.preventDefault());
 
-  UI.logBtn.addEventListener("pointerdown", (ev)=>{
-    ev.preventDefault(); ev.stopPropagation();
-    activateLog();
-  }, {passive:false});
-
-  UI.oilBtn.addEventListener("pointerdown", (ev)=>{
-    ev.preventDefault(); ev.stopPropagation();
-    activateOil();
-  }, {passive:false});
-
-  UI.rockBtn.addEventListener("pointerdown", (ev)=>{
-    ev.preventDefault(); ev.stopPropagation();
-    activateRocks();
-  }, {passive:false});
+  for(const p of powers) p.button.addEventListener("click",p.activate);
 
   const menu = document.getElementById("pauseMenu");
   const resume = document.getElementById("resume");
@@ -3377,7 +3643,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       document.getElementById("pauseStats").textContent =
         roundLabel()+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · "+
         fields[fieldIndex()].name+" · "+(G.boss ? G.boss.commander.name : "Wave "+localWave()) +
-        " · Archers remaining " + aliveArchers()+" · Campaign crowns "+G.crowns+" · Best "+G.highScore;
+        " · Archers remaining " + aliveArchers()+" · Campaign crowns "+G.crowns+" · Best "+G.highScore+" · Unused powers worth "+unusedBonus()+" crowns on victory";
       resume.focus();
     }else{
       last = performance.now();
@@ -3478,6 +3744,7 @@ function updateHudLabels(){
 addEventListener("resize", updateHudLabels, {passive:true});
 updateHudLabels();
 
+  document.getElementById("splash").addEventListener("animationend",e=>e.target.remove(),{once:true});
   layout();
   reset();
   requestAnimationFrame(frame);
