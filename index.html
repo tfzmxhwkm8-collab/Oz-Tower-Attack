@@ -171,7 +171,12 @@
   }
   .muted{font-size:12px;opacity:.8}
 
-  /* End screen list */
+  /* Campaign records */
+  .scores strong,#menuBest{color:#ffda89}
+  #menuBest{float:right}
+  #top10,#winningScores{max-height:28vh;overflow:auto}
+  .recordHeading{color:#ffda89;font-weight:700;font-size:14px;margin:12px 0 0}
+  .scores li.me strong,#wonCrowns{color:#ffe3a2}
   .scores{
     margin:10px 0 14px;
     padding:0;
@@ -181,7 +186,7 @@
     overflow:hidden;
   }
   .scores li{
-    display:flex;
+    display:flex;gap:8px;
     justify-content:space-between;
     padding:8px 10px;
     background:rgba(255,255,255,.03);
@@ -193,7 +198,6 @@
     background:rgba(42,99,255,.18);
     font-weight:900;
   }
-  .hint{font-size:12px;opacity:.85;margin:0 0 12px}
 
   /* Keep controls clear of the tallest battlement on short screens. */
   @media (max-height: 420px) and (orientation: landscape){
@@ -320,7 +324,14 @@
   <div class="panel">
     <p class="kicker" id="wonLevel"></p>
     <h2 class="title" id="wonTitle"></h2>
-    <p class="sub" id="wonStats"></p>
+    <p class="sub" id="wonStats"><span id="towersStanding"></span> of 3 towers standing<br>
+      <b id="wonCrowns"></b> · Best <span class="campaignBest"></span>
+    </p>
+    <div id="finalRecords" hidden>
+      <p class="recordHeading">Campaign high scores</p>
+      <p class="muted">Best total per campaign in this browser</p>
+      <ol id="winningScores" class="scores"></ol>
+    </div>
     <div class="startRow">
       <button id="advance" class="startBtn">Next round</button>
       <button class="startBtn secondary home">Main menu</button>
@@ -338,7 +349,7 @@
     </div>
     <div class="startRow">
       <button class="startBtn" id="resume">Resume</button>
-      <button class="startBtn" id="restart" style="background:transparent;color:inherit">Restart</button>
+      <button class="startBtn" id="restart" style="background:transparent;color:inherit">Restart campaign</button>
       <button class="startBtn secondary home">Main menu</button>
     </div>
   </div>
@@ -353,14 +364,20 @@
     <div class="startRow">
       <button id="startBtn" class="startBtn">Start campaign</button>
     </div>
+    <details id="records">
+      <summary>High scores <span id="menuBest"></span></summary>
+      <p class="muted">Top 10 in this browser · Best crown total per campaign</p>
+      <ol id="menuScores" class="scores"></ol>
+    </details>
     <details><summary>Controls &amp; rules</summary>
     <ul class="bullets">
-      <li>Each round starts with fresh towers and powers. Clear all 10 castles to win. If you lose, retry the current round.</li>
+      <li>Each round starts with fresh towers and powers. Clear all 10 castles to win. Losing all three towers ends your campaign. Your next game starts at round 1, wave 1.</li>
       <li>Stop ladder carriers before they reach the top or you lose the tower. Watch for cavalry charges and heavy rams.</li>
       <li>The boss replaces the current wave. Powers take a chunk of boss health. Keep shooting until the red bar is empty.</li>
       <li>Enemies attack the rightmost standing tower first. Each surviving archer shoots once per volley.</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
-      <li>Earn <b>1/2/3 crowns</b> per volley based on hits.</li>
+      <li>Earn <b>one crown per hit for each enemy defeated by the same volley</b>. Hits on survivors count too. Three hits and two defeats earn six crowns. No defeat earns zero.</li>
+      <li>Crowns carry over through all 10 rounds. Each campaign gets one high score.</li>
       <li><b>Log</b> (60s) rolls from the front tower to the right edge, crushing enemies in its path. <b>Oil</b> (45s) burns enemies near the rightmost tower.</li>
       <li><b>Rocks</b> (30s) throws 3 rocks that land in the back 1/4 and kill on impact.</li>
       <li>Get <b>1.5× damage</b> after <b>3</b> consecutive <b>3-hit volleys</b>.</li>
@@ -374,13 +391,14 @@
 <div id="endOverlay" class="overlay" style="display:none;">
   <div class="panel">
     <h1 class="title" id="defeatTitle">Game Over</h1>
-    <p class="sub">Your score: <b><span id="finalScore">0</span></b> crowns</p>
+    <p class="sub"><b><span id="finalScore">0</span></b> campaign crowns · Best <span class="campaignBest"></span></p>
 
-  <div class="hint"></div>
+    <p class="recordHeading">Campaign high scores</p>
+    <p class="muted">Best total per campaign in this browser</p>
     <ul id="top10" class="scores"></ul>
 
     <div class="startRow">
-      <button id="playAgainBtn" class="startBtn">Play Again</button>
+      <button id="playAgainBtn" class="startBtn">Play again from wave 1</button>
       <button class="startBtn secondary home">Main menu</button>
     </div>
   </div>
@@ -395,62 +413,64 @@
     return;
   }
 
-  const STORAGE_KEY = "oz_tower_attack_highscore_v1";
-const LEADERBOARD_KEY = "oz_tower_attack_leaderboard_v1";
-
-const NAMES = [
-  "Rhett","Shane","Travis","Rhett","Rco","Bri","Sage","Jett","Shane",
-  "Rhett","Rhett","Rhett","Bri","Rhett"
-];
-
-const pickName = () => NAMES[Math.floor(Math.random() * NAMES.length)];
-
-function loadLeaderboard(){
-  try{
-    const raw = localStorage.getItem(LEADERBOARD_KEY);
-    if(!raw) return null;
-    const arr = JSON.parse(raw);
-    if(!Array.isArray(arr)) return null;
-
-    return arr
-      .filter(x => x && typeof x.score === "number" && typeof x.name === "string")
-      .map(x => ({ name: x.name.slice(0,18), score: Math.max(0, Math.floor(x.score)) }))
-      .sort((a,b)=>b.score-a.score)
-      .slice(0,10);
-  }catch(_){
-    return null;
+  // Keep the old hit-based round records separate from campaign scores.
+  const CAMPAIGN_KEY="oz_tower_attack_volley_campaigns_v1";
+  const byScore=(a,b)=>b.score-a.score || b.started-a.started;
+  function loadCampaigns(){
+    try{
+      const data=JSON.parse(localStorage.getItem(CAMPAIGN_KEY));
+      if(Array.isArray(data)) return data.filter(r=>r && typeof r.id==="string" &&
+        Number.isSafeInteger(r.score) && r.score>0 && Number.isFinite(r.started) &&
+        r.started>0 && r.started<=8640000000000000).sort(byScore).slice(0,10);
+    }catch(_){}
+    return [];
   }
-}
+  let campaigns=loadCampaigns();
+  const scoreDate=new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 
-function saveLeaderboard(list){
-  try{
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list.slice(0,10)));
-  }catch(_){}
-}
+  function updateBest(){
+    G.highScore=campaigns[0]?.score || 0;
+    UI.high.textContent=String(G.highScore);
+    document.querySelectorAll(".campaignBest").forEach(el=>el.textContent=String(G.highScore));
+  }
 
-function seedLeaderboardIfEmpty(){
-  let lb = loadLeaderboard();
-  if(lb && lb.length) return lb;
+  function awardCrowns(hits,defeats){
+    G.crowns+=hits*defeats.length;
+    UI.crowns.textContent=String(G.crowns);
+    for(const death of defeats){
+      G.crownPops.push({x:death.x,y:death.y-95,count:hits,life:1.05});
+    }
+    // Replace this campaign’s entry as the player earns crowns across rounds.
+    campaigns=campaigns.filter(r=>r.id!==G.runId);
+    campaigns.push({id:G.runId,score:G.crowns,started:G.runStarted});
+    campaigns.sort(byScore);
+    campaigns.length=Math.min(10,campaigns.length);
+    updateBest();
+    try{localStorage.setItem(CAMPAIGN_KEY,JSON.stringify(campaigns));}catch(_){}
+  }
 
-  lb = Array.from({length:10}, () => ({
-    name: pickName(),
-    score: randi(500,1000)
-  }))
-  .sort((a,b)=>b.score-a.score)
-  .slice(0,10);
+  function renderRecords(list){
+    list.replaceChildren();
+    if(!campaigns.length){
+      const row=document.createElement("li");
+      row.textContent="Earn your first crown to set a score.";
+      list.append(row);
+    }
+    campaigns.forEach((record,i)=>{
+      const row=document.createElement("li"), value=document.createElement("strong");
+      const active=G.started && record.id===G.runId;
+      if(active) row.className="me";
+      const label=active ? "This campaign" : scoreDate.format(record.started);
+      value.textContent=record.score+(record.score===1?" crown":" crowns");
+      row.append((i+1)+". "+label,value);
+      list.append(row);
+    });
+  }
 
-  saveLeaderboard(lb);
-  return lb;
-}
-
-function addScoreToLeaderboard(name, score){
-  const lb = seedLeaderboardIfEmpty();
-  lb.push({ name, score: Math.max(0, Math.floor(score)) });
-  lb.sort((a,b)=>b.score-a.score);
-  const trimmed = lb.slice(0,10);
-  saveLeaderboard(trimmed);
-  return trimmed;
-}
+  function showMenuScores(){
+    document.getElementById("menuBest").textContent=G.highScore ? "Best · "+G.highScore+" ♛" : "";
+    renderRecords(document.getElementById("menuScores"));
+  }
 
   const UI = {
     buildHud: document.getElementById("buildHud"),
@@ -484,19 +504,7 @@ function addScoreToLeaderboard(name, score){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const dist2=(ax,ay,bx,by)=>{const dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;};
   const rand=(a,b)=>a+Math.random()*(b-a);
-  const randi=(a,b)=>Math.floor(a + Math.random()*(b-a+1));
 
-  function loadHighScore(){
-    try{
-      const n = Number(localStorage.getItem(STORAGE_KEY) || "0");
-      return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-    }catch(_){
-      return 0;
-    }
-  }
-  function saveHighScore(n){
-    try{ localStorage.setItem(STORAGE_KEY, String(Math.max(0, Math.floor(n)))); }catch(_){}
-  }
 
   function resize(){
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio||1));
@@ -721,13 +729,13 @@ function addScoreToLeaderboard(name, score){
     level:1,
     build:0,
     won:false,
-    bank:0,
     boss:null, bossStart:0, logCast:0,
 
     t: 0,
     wave: 1,
     crowns: 0,
-    highScore: loadHighScore(),
+    runId: null, runStarted:0,
+    highScore: campaigns[0]?.score || 0,
 
     groundY: 0,
     laneY: 0,
@@ -748,11 +756,10 @@ function addScoreToLeaderboard(name, score){
     nextSpawn: 0,
     waveClearT: 0,
 
-    // === FIX for rapid-fire crown glitch:
-    // Track multiple volleys concurrently instead of overwriting a single "active volley".
+    // Keep hits and defeats separate for overlapping volleys.
     volleyId: 0,
     volleyQueue: [],            // [id, id, ...] in creation order
-    volleys: new Map(),         // id -> { hits:[bool,bool,bool], deaths:[], age:number }
+    volleys: new Map(),         // id -> { hits:[bool,bool,bool], defeats:[] }
 
     threeHitStreak: 0,
     dmgMult: 1.0,
@@ -789,7 +796,15 @@ function addScoreToLeaderboard(name, score){
     archers: []
   };
 
-  UI.high.textContent = String(G.highScore);
+  updateBest();
+  showMenuScores();
+  addEventListener("storage",event=>{
+    if(event.key!==CAMPAIGN_KEY && event.key!==null) return;
+    campaigns=loadCampaigns();
+    updateBest();
+    if(!G.started) showMenuScores();
+    else if(G.gameOver) renderRecords(G.won ? document.getElementById("winningScores") : UI.top10);
+  });
 
   function layout(){
     const W = innerWidth, H = innerHeight;
@@ -1222,6 +1237,8 @@ function makeArcher(towerIndex){
   }
 
   function finishCastle(){
+    resolveVolleysIfReady(true);
+    G.victoryAt=G.t;
     G.won=G.gameOver=true;
     UI.buildHud.hidden=true;
     aiming=false;
@@ -1233,7 +1250,10 @@ function makeArcher(towerIndex){
     const lastLevel=G.level===castles.length;
     document.getElementById("wonLevel").textContent=lastLevel?"All "+castles.length+" rounds complete":roundLabel()+" complete";
     document.getElementById("wonTitle").textContent=currentCastle().name+" stands!";
-    document.getElementById("wonStats").textContent=aliveArchers()+" of 3 towers standing · "+(G.bank+G.crowns)+" campaign crowns";
+    document.getElementById("towersStanding").textContent=String(aliveArchers());
+    document.getElementById("wonCrowns").textContent=G.crowns+(G.crowns===1?" campaign crown":" campaign crowns");
+    document.getElementById("finalRecords").hidden=!lastLevel;
+    if(lastLevel) renderRecords(document.getElementById("winningScores"));
     UI.advance.textContent=lastLevel?"New campaign":"Round "+(G.level+1)+" · "+castles[G.level].name;
     UI.victory.style.display="flex";
     document.querySelector(".hud").inert=true;
@@ -1296,14 +1316,12 @@ function makeArcher(towerIndex){
     last=performance.now();
     G.t = 0;
     G.wave = 1;
-    G.crowns = 0;
     G.gameOver = G.won = false;
     G.build=0;
     G.boss=null; G.bossStart=0; G.logCast=0;
     aiming=false;
     UI.victory.style.display="none";
     document.querySelector(".hud").inert=!G.started;
-    UI.restart.textContent="Restart round";
 
     G.enemies.length = 0;
     G.arrows.length = 0;
@@ -1343,7 +1361,7 @@ function makeArcher(towerIndex){
     G.towers[2].archers = [G.archers[2]];
 
     UI.wave.textContent = "1";
-    UI.crowns.textContent = "0";
+    UI.crowns.textContent = String(G.crowns);
     UI.dmg.textContent = "x1.0";
     UI.streak.textContent = "0";
     UI.high.textContent = String(G.highScore);
@@ -1361,32 +1379,14 @@ function makeArcher(towerIndex){
 
   // ===== End Screen Top 10 =====
 function showEndScreen(){
+  resolveVolleysIfReady(true);
   G.gameOver = true;
   UI.buildHud.hidden=true;
   document.querySelector(".hud").inert=true;
   document.getElementById("defeatTitle").textContent=G.boss ? G.boss.commander.name+" prevailed" : currentCastle().name+" fell at "+Math.floor(G.build*100)+"%";
-  UI.playAgainBtn.textContent="Retry round "+G.level;
 
-  UI.finalScore.textContent = String(G.crowns);
-
-  // Add score to persistent leaderboard
-  const top10 = addScoreToLeaderboard("YOU", G.crowns);
-
-  UI.top10.innerHTML = "";
-  top10.forEach((s, idx)=>{
-    const li = document.createElement("li");
-    if(s.name === "YOU") li.classList.add("me");
-
-    const left = document.createElement("span");
-    left.textContent = `${idx+1}. ${s.name}`;
-
-    const right = document.createElement("span");
-    right.textContent = String(s.score);
-
-    li.appendChild(left);
-    li.appendChild(right);
-    UI.top10.appendChild(li);
-  });
+  UI.finalScore.textContent=String(G.crowns);
+  renderRecords(UI.top10);
 
   // Lock input immediately, but let the last tower finish falling.
   G.defeatAt=G.t+1.35;
@@ -1943,7 +1943,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     G.volleyId++;
     const id = G.volleyId;
     G.volleyQueue.push(id);
-    G.volleys.set(id, { hits:[false,false,false], deaths:[], age:0 });
+    G.volleys.set(id, { hits:[false,false,false], defeats:[] });
     return id;
   }
 
@@ -2018,32 +2018,13 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     UI.streak.textContent = String(G.threeHitStreak);
     UI.dmg.textContent = "x" + G.dmgMult.toFixed(1);
 
-    if(hitCount > 0){
-      G.crowns += hitCount;
-      UI.crowns.textContent = String(G.crowns);
-
-      if(G.crowns > G.highScore){
-        G.highScore = G.crowns;
-        UI.high.textContent = String(G.highScore);
-        saveHighScore(G.highScore);
-      }
-    }
-
-    if(hitCount > 0){
-      for(const d of v.deaths){
-        G.crownPops.push({ x: d.x, y: d.y - 95, count: hitCount, life: 1.05 });
-      }
-    }
+    // Hits anywhere in the volley count once for every enemy it defeats.
+    if(v.defeats.length && hitCount) awardCrowns(hitCount,v.defeats);
 
     G.volleys.delete(id);
   }
 
-  function resolveVolleysIfReady(dt){
-    // age all existing volleys
-    for(const [id,v] of G.volleys){
-      v.age += dt;
-    }
-
+  function resolveVolleysIfReady(force=false){
     // resolve in creation order (queue front) so streak is consistent
     while(G.volleyQueue.length){
       const id = G.volleyQueue[0];
@@ -2055,8 +2036,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
       const arrowsAlive = G.arrows.some(a => a.alive && a.volleyId === id);
 
-      // ready when all arrows from that volley are done OR it's old enough (failsafe)
-      if(!arrowsAlive || v.age > 2.2){
+      // At the end of a round, settle only hits already made.
+      if(force || !arrowsAlive){
         resolveVolley(id);
         G.volleyQueue.shift();
         continue;
@@ -2112,10 +2093,10 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     e.deathDur = instant ? 0.55 : 0.80;
     e.fallA = 0;
 
-    // record death position for crown pop tied to the volley that killed
+    // Power kills and departing climbers have no qualifying volley.
     if(causeVolleyId != null){
       const v = G.volleys.get(causeVolleyId);
-      if(v) v.deaths.push({ x: e.x, y: e.y });
+      if(v) v.defeats.push({x:e.x,y:e.y});
     }
 
     if(e.type==="ram"){
@@ -2370,6 +2351,54 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       rect("#343344",hand+1,rise+2-10*lift,6,3);
       ctx.restore();
     }
+    // A timber hoist moves stone from the mason's yard up to the work deck.
+    function hoist(){
+      const mast=span+18, top=-46-keep*stage(.16,.91);
+      const phase=time*1.35, lift=(1-Math.cos(phase))*.5;
+      const tip=mast-24, hook=tip+2*Math.sin(phase*2), load=-13+(top+29)*lift;
+      ctx.save();
+      ctx.globalAlpha=1-stage(.94,1);
+      function beam(x,y,u,v){
+        line("#412e33",5,x,y,u,v);
+        line("#ae7646",2.6,x-1,y,u-1,v);
+      }
+      beam(mast,-4,mast,top);
+      beam(mast-8,-4,mast,-23);
+      beam(mast,top+22,tip+4,top+5);
+      beam(tip-3,top+5,mast+6,top+5);
+      line(ink,1.7,tip,top+5,mast,-14);
+      line(ink,1.7,tip,top+5,hook,load-6);
+      for(const [x,y,r] of [[mast,-14,6],[tip,top+5,3.6]]){
+        fxOval(x,y,r,r,ink);fxOval(x,y,r-1.5,r-1.5,"#d99a50");
+        const a=lift*9;
+        line(ink,1.5,x-r*Math.sin(a),y-r*Math.cos(a),x+r*Math.sin(a),y+r*Math.cos(a));
+      }
+      for(const d of [-7,7])line("#533730",1.4,hook,load-6,hook+d,load+4);
+      rect(ink,hook-8,load,16,9);rect("#a3a2ab",hook-7,load+1,14,6);
+      rect("#e7d5bc",hook-7,load+1,14,2);
+      for(const d of [-5,4])rect("#6f4836",hook+d,load,1.6,9);
+      ctx.restore();
+    }
+    function mason(){
+      const travel=Math.sin(time*.85), step=time*9;
+      ctx.save();
+      ctx.translate(span*.54+travel*(span*.54-10),-3);
+      if(Math.cos(time*.85)<0)ctx.scale(-1,1);
+      fxOval(0,0,7,1.4,"#18122970");
+      for(const side of [-1,1]){
+        const stride=Math.sin(step)*side;
+        line(ink,3,0,-7,4*stride,-1-2*Math.max(0,Math.cos(step)*side));
+      }
+      ctx.translate(0,Math.abs(Math.sin(step)));
+      rect("#3f6786",-4,-15,8,9);
+      fxOval(1,-17,3.6,3.6,"#f1b980");
+      fxOval(0,-20,4.4,2,ink);
+      rect(trim,-4,-20,9,1);
+      rect(ink,1,-14,10,7);rect("#ccc0b6",2,-14,8,5);
+      line("#b97442",2.8,-2,-12,2,-8);
+      line("#f4bd82",2,2,-8,7,-9);
+      ctx.restore();
+    }
     function scaffold(x,y,width){
       for(let side of [-1,1]){
         const post=x+side*(width/2+3);
@@ -2461,6 +2490,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     if(G.level>=8) for(const side of [-1,1]) turret(side*26,14,50+(G.level-8)*9,stage(.67,.98),true);
 
     if(p<1){
+      hoist();
+      if(wall===1) mason();
       if(wall<1){
         for(let sign of [-1,1])worker(sign*span*(.5+.27*Math.sin(time)),y,sign+1);
       }else if(sides<1){
@@ -2474,6 +2505,103 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
         scaffold(0,deck,keepW);
         for(let sign of [-1,1])worker(sign*(keepW*.42+Math.sin(time)*2),deck,sign+1);
       }
+    }
+    ctx.restore();
+    if(G.won){
+      // Stagger the bursts to frame the keep and leave the score panel clear.
+      ctx.save();
+      ctx.globalCompositeOperation="lighter";
+      for(let i=0;i<7;i++){
+        const age=G.t-G.victoryAt-i*.37;
+        if(age<0 || age>1.5) continue;
+        const x=center+(i%2?-1:1)*scale*(65+17*(i%3)), y=base-scale*(104+Math.sin(i*2)*41);
+        for(let k=0;k<24;k++){
+          const angle=k*Math.PI/12+i, size=scale*(k%2?28:48);
+          const radius=size*(1-Math.exp(-3*age));
+          ctx.globalAlpha=clamp(1-age/1.5,0,1);
+          const u=x+Math.cos(angle)*radius, v=y+Math.sin(angle)*radius+age*age*18;
+          line(["#ffca63","#f77d52","#70dafa"][i%3],1.8,u,v,u-Math.cos(angle)*5,v-Math.sin(angle)*5);
+          fxOval(u,v,1.3,1.3,"#fff6ad");
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawVillage(){
+    const w=innerWidth, t=G.t, floor=G.groundY;
+    const field=fields[fieldIndex()], snow=fieldIndex()%5===2;
+    const dark=[4,5,8,9,10].includes(G.level);
+    const scale=Math.min(1.45,w/500,floor/400);
+    const danger=G.started && !G.won ? clamp((G.build-.62)*5,0,1) : 0;
+    ctx.save();
+    ctx.translate(w-86*scale,floor-20);
+    ctx.scale(scale,scale);
+    function shape(color,...points){
+      ctx.beginPath();
+      for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+    }
+    function rect(color,x,y,width,height){
+      ctx.fillStyle=color;ctx.fillRect(x,y,width,height);
+    }
+    const shade=field.hills[2], wood=dark?"#272235":"#553f42";
+    fxOval(18,-6,118,23,shade);
+    function cottage(x,y,size,burning){
+      ctx.save();
+      ctx.translate(x,y);ctx.scale(size,size);
+      for(let j=0;j<10;j++){
+        const a=(j*.1+t*.22)%1, radius=(3+a*7)*(1+burning*.55);
+        ctx.globalAlpha=(1-a)*.42;
+        fxOval(9+a*a*32+Math.sin(t+a*6)*3,-39-a*(54+burning*34),radius,radius*1.3,
+          burning?"#483444":"#d9d6cf");
+      }
+      ctx.globalAlpha=1;
+      rect(wood,7,-39,6,19);rect(wood,6,-40,8,3);
+      rect(dark?"#625065":"#c99e78",-19,-18,38,18);
+      rect("#170f3055",-2,-18,21,18);
+      shape(wood,-24,-16,-11,-35,9,-35,24,-16);
+      shape(snow?"#d3e4ee":dark?"#53394e":"#995347",-9,-34,8,-34,21,-19,1,-19);
+      shape(dark?"#806676":"#e0b889",-19,-18,-11,-31,-3,-18);
+      for(const i of [-19,-3,17])rect(wood,i,-18,2,18);
+      rect(wood,-19,-17,38,2);rect(wood,-14,-11,6,11);
+      for(const i of [1,10]){
+        rect(wood,i,-12,6,8);rect("#ffcf75",i+1,-11,4,6);rect(wood,i+2.5,-11,1,6);
+      }
+      if(burning){
+        ctx.globalAlpha=burning;
+        for(let j=0;j<6;j++){
+          const x=3*j-5, y=-26+Math.sin(j*3+t*7)*2;
+          shape(j%2?"#ffc562":"#dc5b36",x-4,y,x+Math.sin(t*6+j)*4,y-13-6*Math.sin(j+t*5),x+4,y);
+        }
+      }
+      ctx.restore();
+    }
+    cottage(50,-25,.72,danger);
+    cottage(-32,-13,.89,0);
+    cottage(14,-5,1.13,0);
+    // Leading edge of the meadow and a low fence separate the cottages from the lane.
+    fxOval(14,-1,125,8,shade);
+    for(let i=-86;i<85;i+=14){
+      const y=-4+Math.sin(i*.06)*2;
+      rect(wood,i,y-6,15,2);rect(wood,i,y-10,3,12);
+      rect(snow?"#e7fdff":"#bf9065",i,y-10,3,2);
+    }
+    ctx.restore();
+  }
+
+  function drawFlock(){
+    const w=innerWidth, h=G.groundY, t=G.t;
+    const flight=(t*.035+.23)%1;
+    ctx.save();
+    ctx.strokeStyle=fields[fieldIndex()].hills[2];
+    ctx.globalAlpha=.76;ctx.lineWidth=1.7;ctx.lineCap="round";
+    for(let j=0;j<7;j++){
+      const x=(w+230)*(1-flight)-105+Math.abs(j-3)*23;
+      const y=h*(.32+.079*Math.sin(flight*7))+10*(j-3)+5*Math.sin(t*.9+j);
+      const wing=4*Math.sin(t*5+j*4);
+      ctx.beginPath();ctx.moveTo(x-6,y-wing);ctx.quadraticCurveTo(x-2,y-3,x,y);
+      ctx.quadraticCurveTo(x+2,y-3,x+6,y-wing);ctx.stroke();
     }
     ctx.restore();
   }
@@ -2543,7 +2671,9 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       paintValley(brush);
     }
     ctx.drawImage(landscape,0,0,innerWidth,innerHeight);
+    drawFlock();
     if(G.started) drawCastle();
+    drawVillage();
     atmosphere();
   }
   function paintValley(c){
@@ -2637,6 +2767,27 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       c.fillStyle=i%2?"#13283c55":"#f8cc8638";
       c.fillRect(x,y,3+i%13,2);
       if(i%3===0) polygon(field.ground[0],[[x,floor-2],[x-3,floor-4-i%10],[x+3,floor-2]]);
+    }
+    // Cache clusters of slate, grasses and seasonal flowers with the terrain.
+    for(let i=0;i<w/23;i++){
+      const x=scatter()*w, y=floor+(h-floor)*(.23+scatter()*.81);
+      const size=.45+scatter()*.88;
+      c.save();c.translate(x,y);c.scale(size,size);
+      c.fillStyle="#14132c3d";c.beginPath();c.ellipse(0,1,14,2.7,0,0,Math.PI*2);c.fill();
+      if(i%3===0){
+        polygon(field.ground[2],[[-10,0],[-6,-8],[4,-10],[10,-4],[11,1]]);
+        polygon(n===2?"#f2fcff":"#c2b8af99",[[-10,0],[-6,-8],[4,-10],[8,-6],[0,-5]]);
+        polygon("#d9d1c455",[[0,-5],[8,-6],[11,1],[1,0]]);
+      }
+      for(let j=0;j<7;j++){
+        const a=j*3-9, b=-4-scatter()*10;
+        polygon(j%2 ? field.ground[2]:field.ground[0],[[a-2,1],[a*1.7,b],[a+2,0]]);
+        if(n<2 && j%3===1){
+          c.fillStyle=n===1?"#ffb384":j===1?"#ffe281":"#fffbda";
+          c.beginPath();c.arc(a*1.7,b,1.9,0,Math.PI*2);c.fill();
+        }
+      }
+      c.restore();
     }
   }
 
@@ -2839,7 +2990,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       updateLog(dt);
       updateOil(dt);
       updateRocks(dt);
-      resolveVolleysIfReady(dt);
+      resolveVolleysIfReady();
       return;
     }
 
@@ -2999,7 +3150,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     G.crownPops = G.crownPops.filter(c=>c.life>0);
 
     // Resolve volleys (fixes rapid-fire crown loss)
-    resolveVolleysIfReady(dt);
+    resolveVolleysIfReady();
 
     // cleanup
     G.enemies = G.enemies.filter(e => e.state !== "dead");
@@ -3020,11 +3171,6 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     }
 
     if(G.started && aliveArchers()<=0 && !G.gameOver){
-      if(G.crowns > G.highScore){
-        G.highScore = G.crowns;
-        UI.high.textContent = String(G.highScore);
-        saveHighScore(G.highScore);
-      }
       showEndScreen();
     }
   }
@@ -3231,7 +3377,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       document.getElementById("pauseStats").textContent =
         roundLabel()+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · "+
         fields[fieldIndex()].name+" · "+(G.boss ? G.boss.commander.name : "Wave "+localWave()) +
-        " · Archers remaining " + aliveArchers();
+        " · Archers remaining " + aliveArchers()+" · Campaign crowns "+G.crowns+" · Best "+G.highScore;
       resume.focus();
     }else{
       last = performance.now();
@@ -3247,7 +3393,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   UI.restart.addEventListener("click", ()=>{
     if(!G.started) return;
     setPaused(false);
-    reset();
+    startGame();
   });
 
   addEventListener("keydown", (e)=>{
@@ -3270,7 +3416,9 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     ensureAudio();
     if(audio.ctx?.state==="suspended") audio.ctx.resume().catch(()=>{});
     G.level=1;
-    G.bank=0;
+    G.crowns=0;
+    G.runStarted=Date.now();
+    G.runId=G.runStarted.toString(36)+"-"+Math.random().toString(36).slice(2);
     G.started=true;
     UI.overlay.style.display="none";
     ignoreInputUntil=performance.now()+150;
@@ -3280,21 +3428,18 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   UI.advance.onclick=()=>{
     if(!G.won) return;
     if(G.level===castles.length){startGame();return;}
-    G.bank+=G.crowns;
     G.level++;
     ignoreInputUntil=performance.now()+150;
     reset();
   };
-  UI.playAgainBtn.onclick=()=>{
-    ignoreInputUntil=performance.now()+150;
-    reset();
-  };
+  UI.playAgainBtn.onclick=startGame;
   document.querySelectorAll(".home").forEach(button=>button.onclick=()=>{
     if(paused) setPaused(false);
     G.started=false;
     G.level=1;
-    G.bank=0;
+    G.crowns=0;
     reset();
+    showMenuScores();
     UI.overlay.style.display="flex";
     UI.startBtn.focus({preventScroll:true});
   });
