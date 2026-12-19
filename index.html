@@ -195,12 +195,10 @@
   }
   .hint{font-size:12px;opacity:.85;margin:0 0 12px}
 
-  /* iPhone landscape: ensure score stays visible by allowing row wrap if needed */
+  /* Keep controls clear of the tallest battlement on short screens. */
   @media (max-height: 420px) and (orientation: landscape){
     .hud{ font-size:11px; padding:5px 8px; }
-    .row{ flex-wrap:wrap; align-items:flex-start; }
-    .leftcol{ width:100%; }
-    .powerStack{ width:100%; justify-content:flex-start; }
+    .row,.powerStack,.leftcol{ gap:6px; }
     .powerBtn{ width:34px; height:34px; }
     .btn{ padding:4px 8px; font-size:11px; }
   }
@@ -210,6 +208,33 @@
   .title{font: bold 26px Georgia,serif;color:#ffdb92}
   .startBtn{background:linear-gradient(#ffe6a4,#efb654);color:#312136;border:0;font-weight:800;border-radius:10px;cursor:pointer}
   #pauseMenu .startRow{margin-top:12px}
+  .secondary{background:#273952;color:#ffdf9f;border:1px solid #ffffff40}
+  #overlay .panel{max-width:445px}
+  #overlay .title{font-size:30px}
+  .kicker{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#fbc978;margin:0 0 7px}
+  details{margin-top:16px;font-size:13px;color:#d8e7ff}
+  summary{cursor:pointer;font-weight:700}
+  details .bullets{margin:10px 0 0}
+  #buildHud{
+    pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);
+    bottom:max(9px,env(safe-area-inset-bottom));width:min(360px,84vw);
+    padding:9px 13px 11px;border-radius:12px;background:#101b31ed;color:#fff4da;
+    border:1px solid #e1bd7977;font-size:13px;box-shadow:0 3px 10px #10192e44
+  }
+  #buildHud div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  #buildHud span{font-size:12px;color:#ffdd90;font-weight:700}
+  #buildHud progress{display:block;appearance:none;width:100%;height:7px;border:none;
+    background:#44516b;border-radius:6px;margin-top:7px;overflow:hidden;accent-color:#efb754}
+  #buildHud progress::-webkit-progress-bar{background:#44516b}
+  #buildHud progress::-webkit-progress-value{background:linear-gradient(90deg,#df963a,#ffe49c)}
+  #buildHud progress::-moz-progress-bar{background:#ffcf77}
+  #victory{align-items:flex-end;background:linear-gradient(transparent 45%,#050e24a6)}
+  #victory .panel{margin:0 auto 4vh;max-width:410px}
+  @media (max-height:480px){
+    #buildHud{bottom:4px;padding:5px 10px 6px}
+    #victory{justify-content:flex-end;align-items:center}
+    #victory .panel{width:40vw;margin:0}
+  }
 </style>
 </head>
 <body>
@@ -270,14 +295,34 @@
   </div>
 </div>
 
+<div id="buildHud" hidden>
+  <div><b id="castleName"></b><span id="buildText"></span></div>
+  <progress id="construction" value="0" max="100" aria-label="Castle construction"></progress>
+</div>
+<div id="victory" class="overlay" style="display:none" role="dialog" aria-labelledby="wonTitle">
+  <div class="panel">
+    <p class="kicker" id="wonLevel"></p>
+    <h2 class="title" id="wonTitle"></h2>
+    <p class="sub" id="wonStats"></p>
+    <div class="startRow">
+      <button id="advance" class="startBtn">Next level</button>
+      <button class="startBtn secondary home">Main menu</button>
+    </div>
+  </div>
+</div>
 <div id="pauseMenu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"
      style="display:none;background:rgba(5,7,11,.65)">
   <div class="panel" style="max-width:410px">
     <h2 class="title" id="pauseTitle">Game paused</h2>
     <p class="sub" id="pauseStats"></p>
+    <div style="display:flex;gap:20px;margin:14px 0 20px;font-size:14px;accent-color:#ffcf77">
+      <label><input id="music" type="checkbox" checked> Music</label>
+      <label><input id="effects" type="checkbox" checked> Sound effects</label>
+    </div>
     <div class="startRow">
       <button class="startBtn" id="resume">Resume</button>
       <button class="startBtn" id="restart" style="background:transparent;color:inherit">Restart</button>
+      <button class="startBtn secondary home">Main menu</button>
     </div>
   </div>
 </div>
@@ -286,11 +331,16 @@
 <div id="overlay" class="overlay">
   <div class="panel">
     <h1 class="title">Oz Tower Attack</h1>
-    <p class="sub">
-      Defend the towers. Enemies come from the right and attack the <b>rightmost</b> tower first (C → B → A).
-    </p>
+    <p class="sub">Guard three towers while your workers build five castles. Keep at least one tower standing until construction reaches 100% to win each level.</p>
+    <p class="sub"><b>Tap or click to shoot.</b> Aim above the approaching knights and use your powers when they close in.</p>
+    <div class="startRow">
+      <button id="startBtn" class="startBtn">Castle Campaign</button>
+      <button id="endlessBtn" class="startBtn secondary">Endless</button>
+    </div>
+    <details><summary>Controls &amp; game modes</summary>
     <ul class="bullets">
-      <li><b>Tap/click</b> anywhere to fire a volley (all living archers shoot).</li>
+      <li>In Campaign, each completed castle brings you to a new battlefield with fresh towers. In Endless, survive as many waves as possible.</li>
+      <li>Enemies attack the rightmost standing tower first. Each surviving archer shoots once per volley.</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
       <li>Earn <b>1/2/3 crowns</b> per volley based on hits.</li>
       <li><b>Log</b> (60s) rolls from the front tower to the right edge, crushing enemies in its path. <b>Oil</b> (45s) burns enemies near the rightmost tower.</li>
@@ -298,18 +348,14 @@
       <li>Get <b>1.5× damage</b> after <b>3</b> consecutive <b>3-hit volleys</b>.</li>
       <li><b>Keyboard:</b> Space/Enter fires, 1=Log, 2=Oil, 3=Rocks. P or Esc pauses.</li>
       <li><b>Drag</b> after tapping to adjust aim.</li>
-    </ul>
-    <div class="startRow">
-      <button id="startBtn" class="startBtn">Start</button>
-      <div class="muted">Sound turns on after you press Start (required on mobile).</div>
-    </div>
+    </ul></details>
   </div>
 </div>
 
 <!-- END OVERLAY -->
 <div id="endOverlay" class="overlay" style="display:none;">
   <div class="panel">
-    <h1 class="title">Game Over</h1>
+    <h1 class="title" id="defeatTitle">Game Over</h1>
     <p class="sub">Your score: <b><span id="finalScore">0</span></b> crowns</p>
 
   <div class="hint"></div>
@@ -317,7 +363,7 @@
 
     <div class="startRow">
       <button id="playAgainBtn" class="startBtn">Play Again</button>
-      <div class="muted">Tip: Space/Enter fires, drag to fine-tune aim.</div>
+      <button class="startBtn secondary home">Main menu</button>
     </div>
   </div>
 </div>
@@ -389,6 +435,12 @@ function addScoreToLeaderboard(name, score){
 }
 
   const UI = {
+    buildHud: document.getElementById("buildHud"),
+    construction: document.getElementById("construction"),
+    buildText: document.getElementById("buildText"),
+    castleName: document.getElementById("castleName"),
+    victory: document.getElementById("victory"),
+    advance: document.getElementById("advance"),
     wave: document.getElementById("wave"),
     crowns: document.getElementById("crowns"),
     high: document.getElementById("high"),
@@ -457,6 +509,97 @@ function addScoreToLeaderboard(name, score){
   // ===== Audio (WebAudio; no external files) =====
   let audio = { ctx:null, master:null, enabled:false };
 
+  const mix={music:true,effects:true};
+  let beat=0,nextBeat=0,clankAt=0;
+  for(const key of Object.keys(mix)){
+    const control=document.getElementById(key);
+    try{mix[key]=localStorage.getItem("oz."+key)!=="off";}catch{}
+    control.checked=mix[key];
+    control.onchange=()=>{
+      mix[key]=control.checked;
+      try{localStorage.setItem("oz."+key,mix[key]?"on":"off");}catch{}
+      if(audio.ctx) audio[key].gain.setTargetAtTime(+mix[key],audio.ctx.currentTime,.015);
+    };
+  }
+  function note(bus,hz,when,duration,volume,type="triangle",end=hz,attack=.015){
+    const ac=audio.ctx;
+    if(!ac || !mix[bus]) return;
+    const voice=ac.createOscillator(), env=ac.createGain();
+    voice.type=type;
+    voice.frequency.setValueAtTime(hz,when);
+    voice.frequency.exponentialRampToValueAtTime(end,when+duration);
+    env.gain.setValueAtTime(.0001,when);
+    env.gain.linearRampToValueAtTime(volume,when+attack);
+    env.gain.exponentialRampToValueAtTime(.0001,when+duration);
+    voice.connect(env);env.connect(audio[bus]);
+    voice.start(when);voice.stop(when+duration);
+  }
+  function waveHorn(){
+    if(!audio.ctx) return;
+    const now=audio.ctx.currentTime;
+    for(const [offset,hz,len] of [[0,146.83,.4],[.27,220,.88]]){
+      for(const harmonic of [1,2,3,4]){
+        note("effects",hz*harmonic*.98,now+offset,len,.26/harmonic,"sine",hz*harmonic,.07);
+      }
+    }
+  }
+  function crowd(){
+    if(!audio.ctx || !mix.effects) return;
+    const ac=audio.ctx, now=ac.currentTime;
+    const buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<data.length;i++){
+      const u=i/data.length;
+      data[i]=(Math.random()-.5)*.55*Math.sin(Math.PI*Math.sqrt(u));
+    }
+    const src=ac.createBufferSource(), filter=ac.createBiquadFilter();
+    filter.type="bandpass";filter.frequency.value=930;filter.Q.value=.85;
+    src.buffer=buf;src.connect(filter);filter.connect(audio.effects);src.start();
+    for(let i=0;i<22;i++){
+      const f=215+((i*73)%265);
+      note("effects",f,now+i*.009,.4+(i%6)*.08,.033,"triangle",f*1.56,.14);
+    }
+  }
+  function score(){
+    const ac=audio.ctx;
+    if(!ac || ac.state!=="running" || G.gameOver) return;
+    const now=ac.currentTime;
+    if(nextBeat<now) nextBeat=now+.01;
+    // Schedule ahead on the audio clock so rendering speed doesn't set the tempo.
+    const step=.245-.009*fieldIndex();
+    while(nextBeat<now+.11){
+      const k=beat%8, bar=Math.floor(beat/8)%8;
+      const root=[146.83,130.81,98,110,146.83,174.61,130.81,110][bar];
+      const melody=[293.66,440,392,349.23,329.63,261.63,293.66,220,
+                    293.66,349.23,392,440,523.25,440,329.63,277.18];
+      if(k===0){
+        note("music",root/2,nextBeat,step*10,.24);
+        note("music",root*1.5,nextBeat,step*9,.085,"sine");
+      }
+      if(k%2===0 || k===3){
+        const f=root*[1,1,1.5,2,1.5,1,2,1][k];
+        note("music",f,nextBeat,.58,.13);
+        note("music",2*f,nextBeat,.26,.045,"sine");
+      }
+      if(k===0 || k===4){
+        const f=melody[bar*2+k/4];
+        note("music",f,nextBeat,step*5,.105,"sine",f,.09);
+        note("music",f*2.003,nextBeat,step*4,.025,"sine",f*2,.08);
+      }
+      const pressure=Math.min(1,G.enemies.length/8);
+      if(k===0 || k===4 || (pressure>.35 && (k===3 || k===6))){
+        note("music",142,nextBeat,.36,.25+pressure*.23,"sine",47);
+        note("music",210,nextBeat,.1,.11,"triangle",88);
+      }
+      beat++;nextBeat+=step;
+    }
+    if(G.t>=clankAt && G.enemies.some(e=>e.state==="alive" && e.type!=="scout" && e.x<innerWidth)){
+      clankAt=G.t+.67;
+      for(const f of [780,1260,2081]) note("effects",f,now,.14,.056,"sine",f*.96);
+      note("effects",1640,now+.074,.11,.06,"sine");
+    }
+  }
+
   function ensureAudio(){
     if(audio.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -465,6 +608,11 @@ function addScoreToLeaderboard(name, score){
     audio.master = audio.ctx.createGain();
     audio.master.gain.value = 0.35;
     audio.master.connect(audio.ctx.destination);
+    for(const key of Object.keys(mix)){
+      audio[key]=audio.ctx.createGain();
+      audio[key].gain.value=+mix[key];
+      audio[key].connect(audio.master);
+    }
     audio.enabled = true;
   }
 
@@ -477,7 +625,7 @@ function addScoreToLeaderboard(name, score){
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t1);
-    g.connect(audio.master);
+    g.connect(audio.effects);
 
     if(noise){
       const bufSize = Math.floor(audio.ctx.sampleRate * dur);
@@ -548,6 +696,10 @@ function addScoreToLeaderboard(name, score){
   const G = {
     started:false,
     gameOver:false,
+    level:0,  // Level zero is the original endless mode.
+    build:0,
+    won:false,
+    bank:0,
 
     t: 0,
     wave: 1,
@@ -628,7 +780,7 @@ function addScoreToLeaderboard(name, score){
     G.towers.forEach((tower,i)=>{ tower.x = Math.floor(W*.07+i*spacing); });
 
     for(const t of G.towers) t.baseY = G.groundY;
-    const scale = clamp((G.groundY-124)/255,0.35,1);
+    const scale = clamp((G.groundY-144)/255,0.35,1);
     G.towers[0].maxH = 255*scale;
     G.towers[1].maxH = 205*scale;
     G.towers[2].maxH = 165*scale;
@@ -641,7 +793,190 @@ function addScoreToLeaderboard(name, score){
     }
   }
 
-  function towerHeight(t){ return Math.max(0, t.maxH*(t.hp/100)); }
+  // Heights are shared by the battlements, archers and tower powers.
+  function towerHeight(t){ return t.hp>0 ? t.maxH*t.standing : 0; }
+
+  function resetTower(t){
+    t.hp=100;
+    t.standing=t.target=1;
+    t.fallenAt=null;
+    t.fragments=[];
+    t.dust=[];
+    t.rows=Math.round(t.maxH/11);
+    t.blocks=[];
+    // Keep the bond and damaged sections in tower-relative coordinates on resize.
+    for(let row=0;row<t.rows;row++){
+      const cuts=row%2 ? [0,.25,.75,1] : [0,.5,1];
+      for(let col=0;col<cuts.length-1;col++){
+        const left=cuts[col], right=cuts[col+1];
+        const edge=left===0 || right===1;
+        const loss=edge && row%3!==0 && (row%2 ? right===1 : left===0)
+          ? 85-((row*17)%80) : 0;
+        t.blocks.push({row,left,right,loss,shade:(row*7+col*3)%5});
+      }
+    }
+  }
+
+  function dustAt(t,x,y,count){
+    for(let i=0;i<count;i++){
+      t.dust.push({x,y,vx:rand(-36,36),vy:rand(-48,-12),age:0,duration:rand(.3,.69),r:rand(3,8)});
+    }
+  }
+
+  function ejectStone(t,x,y,w,h,delay=0){
+    const chip=w<5;
+    t.fragments.push({x,y,w,h,age:-delay,angle:0,
+      vx:chip ? rand(12,85) : rand(-40,40)+x*1.6,
+      vy:rand(-74,-8),spin:rand(-6,6),bounced:false});
+  }
+
+  function breakMasonry(t,before){
+    const destroyed=t.hp===0;
+    const course=t.maxH/t.rows;
+    const hitY=-Math.min(towerHeight(t)*.65,rand(9,39));
+    dustAt(t,t.w/2,hitY,3);
+    for(let i=0;i<3;i++) ejectStone(t,t.w/2,hitY,rand(2,4),rand(2,4));
+    // Three partial collapses before the remaining core gives way.
+    const rowsLeft=hp=>hp<=0 ? 0 : t.rows-Math.floor((100-hp)/25)*Math.max(1,Math.round(t.rows/8));
+    for(const b of t.blocks){
+      if(b.loss>=before || b.row>=rowsLeft(before)) continue;
+      if(b.loss<t.hp && b.row<rowsLeft(t.hp)) continue;
+      const x=(b.left+b.right-1)*t.w/2;
+      const y=-(b.row+.5)*course;
+      const delay=destroyed ? .18*b.row/t.rows : 0;
+      ejectStone(t,x,y,(b.right-b.left)*t.w,course,delay);
+      if(!destroyed) dustAt(t,x,y,3);
+    }
+    if(destroyed){
+      t.fallenAt=G.t;
+      for(let i=-1;i<=1;i++){
+        ejectStone(t,i*t.w*.4,-t.standing*t.maxH-7,t.w*.4,14,.19);
+      }
+      dustAt(t,0,-5,16);
+      shake(6);
+      beep({freq:104,endFreq:33,dur:.85,gain:.5});
+      beep({noise:true,dur:.65,gain:.18});
+    }else if(rowsLeft(before)!==rowsLeft(t.hp)){
+      dustAt(t,0,-rowsLeft(t.hp)*course,9);
+      beep({freq:86,endFreq:38,dur:.4,gain:.3});
+    }
+    t.target=rowsLeft(t.hp)/t.rows;
+  }
+
+  function updateMasonry(dt){
+    for(const t of G.towers){
+      t.standing=Math.max(t.target,t.standing-dt*.82);
+      for(const s of t.fragments){
+        s.age+=dt;
+        if(s.age<0) continue;
+        s.vy+=1030*dt;
+        s.x+=s.vx*dt;
+        s.y+=s.vy*dt;
+        s.angle+=s.spin*dt;
+        if(s.y>=-s.h/2 && s.vy>0){
+          if(s.bounced){s.done=true;continue;}
+          s.bounced=true;
+          s.y=-s.h/2;
+          s.vy*=-.21;
+          s.vx*=.45;
+          if(s.w>=5) dustAt(t,s.x,-3,2);
+        }
+      }
+      t.fragments=t.fragments.filter(s=>!s.done);
+      for(const p of t.dust){
+        p.age+=dt;
+        p.x+=p.vx*dt;
+        p.y+=p.vy*dt;
+      }
+      t.dust=t.dust.filter(p=>p.age<p.duration);
+    }
+  }
+
+  function masonryBlock(x,y,w,h,color){
+    ctx.fillStyle="#343748";ctx.fillRect(x,y,w,h);
+    ctx.fillStyle=color;ctx.fillRect(x+.5,y+.5,w-1,h-1);
+    ctx.fillStyle="#fff3ce66";ctx.fillRect(x+1,y+1,w-2,1);
+    ctx.fillStyle="#14172d52";ctx.fillRect(x+1,y+h-2,w-2,1.5);
+  }
+
+  function drawTower(t){
+    ctx.save();
+    ctx.translate(t.x,t.baseY);
+    const w=t.w, h=towerHeight(t), course=t.maxH/t.rows;
+    fxOval(0,0,w*.8,4,"#19162659");
+    if(t.hp>0){
+      const stone=ctx.createLinearGradient(-w/2,0,w/2,0);
+      stone.addColorStop(0,"#515875");
+      stone.addColorStop(.58,"#959bb0");
+      stone.addColorStop(1,"#edc69f");
+      ctx.fillStyle="#434155";
+      ctx.fillRect(-w*.32,-h,w*.64,h);
+      for(const b of t.blocks){
+        if(b.loss>=t.hp || b.row>=Math.round(t.target*t.rows)) continue;
+        const x=(b.left-.5)*w, y=-(b.row+1)*course, bw=(b.right-b.left)*w;
+        masonryBlock(x,y,bw,course,stone);
+        ctx.fillStyle="rgba(23,25,43,"+b.shade*.045+")";
+        ctx.fillRect(x,y,bw,course);
+      }
+      // Recessed windows extinguish as the walls fail.
+      for(let y=-30;y>-h+20;y-=50){
+        ctx.fillStyle="#252436";
+        ctx.beginPath();ctx.roundRect(-3.5,y-10,7,15,[4,4,0,0]);ctx.fill();
+        if(t.hp>25){
+          ctx.fillStyle="#ffca72";ctx.fillRect(0,y-7,2,11);
+        }
+        ctx.fillStyle="#645568";ctx.fillRect(-5,y+5,10,2);
+      }
+      // Fixed branch points make cracks lengthen without flickering.
+      ctx.lineJoin="round";
+      for(let j=0;j<3;j++){
+        const damage=clamp((95-t.hp-24*j)/38,0,1);
+        if(!damage) continue;
+        const side=j===1?-1:1;
+        const start=-h*(.13+j*.30);
+        ctx.beginPath();ctx.moveTo(side*w*.48,start);
+        for(let i=1;i<=Math.ceil(6*damage);i++){
+          const x=side*w*(.44-.095*i+(i%2 ? .08 : -.08));
+          const y=start-i*Math.min(5,h*.047);
+          ctx.lineTo(x,y);
+          if(i===3){ctx.lineTo(x+side*6,y-8);ctx.moveTo(x,y);}
+        }
+        ctx.strokeStyle="#ecd5b288";ctx.lineWidth=3;ctx.stroke();
+        ctx.strokeStyle="#241f32";ctx.lineWidth=1.6;ctx.stroke();
+      }
+      for(let i=-1;i<=1;i++){
+        if(i===1 && t.hp<=50) continue;
+        masonryBlock(i*w*.49-4,-h-18,8,9,stone);
+      }
+      masonryBlock(-w/2-4,-h-12,w+8,12,"#444862");
+      ctx.fillStyle="#ffcd78";ctx.fillRect(-w/2-4,-h-4,w+8,2);
+      ctx.fillStyle="#121527aa";ctx.fillRect(-w/2-1,-h-77,w+2,6);
+      ctx.fillStyle=t.hp<=25?"#ff765f":t.hp<=50?"#ffca6b":"#80efbb";
+      ctx.fillRect(-w/2,-h-76,w*t.hp/100,4);
+    }
+    const rubble=t.hp>0 ? Math.floor((100-t.hp)/9) : Math.min(24,Math.floor((G.t-t.fallenAt)*32));
+    for(let i=0;i<rubble;i++){
+      const spread=1-i/32;
+      ctx.save();
+      ctx.translate(Math.sin(i*17+1)*w*.75*spread,-2-Math.floor(i/6)*4);
+      ctx.rotate(Math.sin(i*5)*.55);
+      masonryBlock(-5,-3,9+i%4,6+i%3,["#636880","#858698","#ad9c90"][i%3]);
+      ctx.restore();
+    }
+    for(const s of t.fragments){
+      ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
+      masonryBlock(-s.w/2,-s.h/2,s.w,s.h,"#918c94");
+      ctx.restore();
+    }
+    for(const p of t.dust){
+      const f=p.age/p.duration;
+      ctx.globalAlpha=.42*(1-f);
+      fxOval(p.x,p.y,p.r*(1+f),p.r*(1+.8*f),"#dfc4a7");
+    }
+    ctx.restore();
+  }
+
+
   function archerPos(archer){
     const t = G.towers[archer.towerIndex];
     const h = towerHeight(t);
@@ -686,7 +1021,9 @@ function addScoreToLeaderboard(name, score){
     const hp = Math.round(baseHp * T.hpMul * (0.9 + Math.random()*0.25));
 
     const baseSpd = 36 + (w-1)*3.2;
-    const speed = baseSpd * T.spdMul * (0.85 + Math.random()*0.25);
+    // Keep approach time within the construction deadline on wide screens.
+    const pace = G.level ? Math.max(1,(W*.81+160)/610) : 1;
+    const speed = baseSpd * pace * T.spdMul * (0.85 + Math.random()*0.25);
 
     const scale = (type==="brute") ? 2.0 : 1.0;
 
@@ -704,7 +1041,10 @@ function addScoreToLeaderboard(name, score){
       atkCd: rand(0.35,0.60),
       atkT: rand(0.05,0.25),
 
-      stepT: rand(0, 6.28),
+      // One full left/right cycle, in unscaled character pixels.
+      strideLength: clamp(22 + speed/scale*.21, 25, 42),
+      gait: Math.random(),
+      brace: 0,
 
       stunT: 0,
 
@@ -731,9 +1071,53 @@ function makeArcher(towerIndex){
   };
 }
 
+  const castles = [
+    {name:"Meadow Keep", seconds:40},
+    {name:"Amber Hall", seconds:48},
+    {name:"Frosthold", seconds:56},
+    {name:"Stormwatch", seconds:64},
+    {name:"Moonspire", seconds:72}
+  ];
+  const currentCastle=()=>castles[G.level-1];
+  const localWave=()=>G.level ? G.wave-G.level+1 : G.wave;
+
+  function progressHud(){
+    UI.buildHud.hidden=!G.level || G.gameOver || !G.started;
+    if(UI.buildHud.hidden) return;
+    const pct=Math.floor(G.build*100);
+    if(UI.construction.value!==pct || G.build===0){
+      UI.construction.value=pct;
+      UI.buildText.textContent=pct+"% built";
+    }
+  }
+
+  function finishCastle(){
+    G.won=G.gameOver=true;
+    UI.buildHud.hidden=true;
+    aiming=false;
+    G.shakeT=0;
+    G.enemies.length=G.arrows.length=G.rocks.length=G.stuckArrows.length=0;
+    G.logActive=G.oilActive=false;
+    G.particles.length=G.crownPops.length=0;
+    for(const a of G.archers) a.animState="idle";
+    const lastLevel=G.level===castles.length;
+    document.getElementById("wonLevel").textContent=lastLevel?"All five castles complete":"Level "+G.level+" · 100% built";
+    document.getElementById("wonTitle").textContent=currentCastle().name+" stands!";
+    document.getElementById("wonStats").textContent=aliveArchers()+" of 3 towers standing · "+(G.bank+G.crowns)+" campaign crowns";
+    UI.advance.textContent=lastLevel?"New campaign":"Next · "+castles[G.level].name;
+    UI.victory.style.display="flex";
+    document.querySelector(".hud").inert=true;
+    UI.advance.focus({preventScroll:true});
+    crowd();
+    if(audio.ctx) [293.66,369.99,440,587.33].forEach((f,i)=>
+      note("effects",f,audio.ctx.currentTime+.12*i,.96,.23,"triangle"));
+  }
+
   function startWave(n){
     G.wave = n;
-    UI.wave.textContent = String(n);
+    G.waveStart=G.t;
+    if(G.started) waveHorn();
+    UI.wave.textContent = String(localWave());
     G.enemiesToSpawn = Math.round(7 + (n-1)*2.6);
     G.spawnedThisWave = 0;
     G.nextSpawn = 0.25;
@@ -777,10 +1161,18 @@ function makeArcher(towerIndex){
   }
 
   function reset(){
+    beat=0;nextBeat=0;clankAt=0;
     G.t = 0;
     G.wave = 1;
     G.crowns = 0;
-    G.gameOver = false;
+    G.gameOver = G.won = false;
+    G.build=0;
+    aiming=false;
+    UI.victory.style.display="none";
+    document.querySelector(".hud").inert=!G.started;
+    UI.restart.textContent=G.level?"Restart level":"Restart";
+    if(G.level) UI.castleName.textContent=G.level+"/5 · "+currentCastle().name;
+    progressHud();
 
     G.enemies.length = 0;
     G.arrows.length = 0;
@@ -811,7 +1203,8 @@ function makeArcher(towerIndex){
 
     G.rockCooldown = 0;
 
-    for(const t of G.towers) t.hp = 100;
+    G.defeatAt=null;
+    for(const t of G.towers) resetTower(t);
 
     G.archers = [ makeArcher(0), makeArcher(1), makeArcher(2) ];
     G.towers[0].archers = [G.archers[0]];
@@ -825,7 +1218,7 @@ function makeArcher(towerIndex){
     UI.high.textContent = String(G.highScore);
 
     G.aimActive = false;
-    startWave(1);
+    startWave(G.level || 1);
 
     setLogButtonUI();
     setOilButtonUI();
@@ -837,6 +1230,10 @@ function makeArcher(towerIndex){
   // ===== End Screen Top 10 =====
 function showEndScreen(){
   G.gameOver = true;
+  UI.buildHud.hidden=true;
+  document.querySelector(".hud").inert=true;
+  document.getElementById("defeatTitle").textContent=G.level ? currentCastle().name+" fell at "+Math.floor(G.build*100)+"%" : "Game Over";
+  UI.playAgainBtn.textContent=G.level?"Retry level":"Play Again";
 
   UI.finalScore.textContent = String(G.crowns);
 
@@ -859,8 +1256,8 @@ function showEndScreen(){
     UI.top10.appendChild(li);
   });
 
-  UI.endOverlay.style.display = "flex";
-  ignoreInputUntil = performance.now() + 200;
+  // Lock input immediately, but let the last tower finish falling.
+  G.defeatAt=G.t+1.35;
 }
 
 
@@ -899,14 +1296,31 @@ function showEndScreen(){
     brute:   ["#883d62","#44233e"]
   };
 
+  // Knights advance left. During contact the boot moves right in body space
+  // by exactly the distance the torso travels left, keeping it fixed on the road.
+  function knightFoot(e,side){
+    const cycle=(e.gait+(side<0 ? .5 : 0))%1;
+    const swing=Math.max(0,2*cycle-1);
+    const arc=Math.sin(Math.PI*swing);
+    const travel=swing-Math.sin(2*Math.PI*swing)/(2*Math.PI);
+    const x=(cycle-.25-travel)*e.strideLength;
+    const lift=arc*arc*(e.type==="scout" ? 6 : 4.5);
+    // Settle into the nearest wide stance at the tower without swapping legs.
+    const rest=cycle>=.25 && cycle<.75 ? 6 : -6;
+    return {
+      x:x+(rest-x)*e.brace,
+      lift:lift*(1-e.brace),
+      angle:-.48*arc*Math.sin(2*Math.PI*swing)*(1-e.brace)
+    };
+  }
+
   function drawKnight(e){
     const [cloth,fold] = heraldry[e.type];
     const heavy = e.type==="brute", guard = e.type==="shield", scout = e.type==="scout";
     const dying = e.state==="dying";
-    const walking = !dying && !e.attack && e.stunT<=0;
-    const phase = e.stepT*1.65;
-    const stride = walking ? Math.sin(phase) : .72;
-    const dip = walking ? 1.6*stride*stride : 0;
+    const phase=e.gait*Math.PI*2;
+    const swing=Math.cos(phase)*(1-e.brace);
+    const dip=(heavy ? 1.2 : 1.9)*swing*swing;
     const lean = e.attack ? Math.pow(Math.cos(Math.PI*e.atkT/e.atkCd),6) : 0;
     const ink="#182030", light="#ffda88";
     ctx.save();
@@ -939,18 +1353,29 @@ function showEndScreen(){
       ctx.lineWidth=width+2;ctx.strokeStyle=ink;ctx.stroke();
       ctx.lineWidth=width;ctx.strokeStyle=fill;ctx.stroke();
     }
-    const flutter=walking ? 3*Math.cos(phase) : Math.sin(e.stepT);
+    const flutter=2.4*Math.sin(phase-.4)*(1-e.brace)+Math.sin(G.t*3+e.id);
+    ctx.save();
+    ctx.translate(0,dip);
     shape(fold,[2,-40,12,-32,21+flutter,-10,9,-13,3,-10,-2,-29]);
     shape(cloth,[3,-39,10,-32,18+flutter,-14,12,-18,10,-15],null);
+    ctx.restore();
     for(const side of [-1,1]){
-      const foot=side*stride*8;
-      const lift=walking ? 5*Math.max(0,side*Math.cos(phase)) : 0;
-      const knee=foot*.48-3-lift*.6;
-      const shin=side<0 ? "#434e62" : metal(foot-4,7);
-      limb(side*2,-22+dip,knee,-13-lift*.55,5,side<0?ink:"#51404a");
-      limb(knee,-13-lift*.55,foot,-4-lift,4,shin);
-      joint(knee,-13-lift*.55,3,shin);
-      shape("#392e35",[foot-3,-5-lift,foot+2,-5-lift,foot+3,-lift,foot-7,-lift,foot-7,-2-lift]);
+      const foot=knightFoot(e,side);
+      const hipX=side, hipY=-23+dip, ankleY=-4-foot.lift;
+      // Bend the knee toward the towers using two equal-length leg segments.
+      const dx=foot.x-hipX, dy=ankleY-hipY;
+      const length=Math.hypot(dx,dy);
+      const bend=Math.sqrt(Math.max(0,100-length*length/4))/length;
+      const kneeX=hipX+dx/2-dy*bend, kneeY=hipY+dy/2+dx*bend;
+      const shin=side<0 ? "#434e62" : metal(Math.min(foot.x,kneeX)-2,Math.abs(foot.x-kneeX)+5);
+      limb(hipX,hipY,kneeX,kneeY,5,side<0?ink:"#51404a");
+      limb(kneeX,kneeY,foot.x,ankleY,4,shin);
+      joint(kneeX,kneeY,3,shin);
+      ctx.save();
+      ctx.translate(foot.x,ankleY);
+      ctx.rotate(foot.angle);
+      shape("#49313a",[-3,-1,2,-1,3,4,-7,4,-7,2]);
+      ctx.restore();
     }
     ctx.translate(0,dip);
     ctx.rotate((e.stunT > 0 ? .13 : -.055)-lean*.13);
@@ -964,9 +1389,10 @@ function showEndScreen(){
     for(let y=-30;y<=-26;y+=3) shape(steel,[-6,y,0,y+1,6,y,7,y+3,0,y+4,-7,y+3]);
     ctx.fillStyle="#392733";ctx.fillRect(-7,-26,14,3);
     ctx.fillStyle=light;ctx.fillRect(-4,-26,4,3);
-    const hx=heavy ? 9 : 4+stride*3-lean*9;
-    limb(6,-37,9,-29,5,"#414b5d");
-    limb(9,-29,hx,-23-lean*6,4,metal(1,12));
+    const hx=heavy ? 9+swing*1.5 : 4+swing*(scout ? 6 : 4)-lean*9;
+    const elbow=9+swing*2;
+    limb(6,-37,elbow,-29,5,"#414b5d");
+    limb(elbow,-29,hx,-23-lean*6,4,metal(1,12));
     joint(hx,-23-lean*6,3,ink);
     if(heavy) drawSpearFromHand(hx,-23-lean*6,.65,e.attack);
     shape(heavy?metal(0,14):steel,[0,-36,2,-41,9,-41,heavy?15:12,-35,6,-32,1,-33]);
@@ -988,7 +1414,7 @@ function showEndScreen(){
     }
     if(guard || e.type==="soldier"){
       ctx.save();
-      ctx.translate(-11-lean*3,-30);
+      ctx.translate(-11-lean*3-swing*1.4,-30);
       ctx.scale(guard?1.12:.83,guard?1.15:.87);
       shape(metal(-9,18),[-9,-10,0,-13,9,-10,8,4,4,10,0,13,-6,8,-9,1]);
       shape(cloth,[-7,-9,0,-11,7,-9,6,3,0,10,-6,4],null);
@@ -1038,21 +1464,9 @@ function showEndScreen(){
 
   // ===== Archer =====
 function drawArcherOnTower(x, y, archer, aimX, aimY){
-  const alive = archer.alive;
+  if(!archer.alive) return;
   ctx.save();
   ctx.translate(x, y);
-
-  if(!alive){
-    ctx.strokeStyle = "rgba(190,40,40,.9)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-10,-10); ctx.lineTo(10,10);
-    ctx.moveTo(10,-10); ctx.lineTo(-10,10);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
   ctx.lineCap = "round";
 
   // Each tap launches immediately. Recover to the ready pose during cooldown.
@@ -1346,6 +1760,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     t.hp = clamp(t.hp - amount, 0, 100);
 
     if(t.hp < before){
+      breakMasonry(t,before);
       sfxTowerThud();
       shake(clamp(amount * 0.55, 1.8, 6.0));
     }
@@ -1535,9 +1950,250 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
   // ===== Background & FX =====
   // Cache the static landscape at the canvas pixel density.
+  // Sky, distant peaks, foothills, forest and foreground.
+  const fields = [
+    ["Green Countryside","#408bc1 #9edcea #fff2c4","#87a9ac #b2c6b3 #f7ead2","#89af85 #53866a #295b50","#92b957 #50794b #243f3b"],
+    ["Autumn Forest","#534676 #f99260 #ffda87","#a26465 #ce8060 #ffe3ac","#c87637 #a24427 #602d32","#b56b36 #6d4032 #302530"],
+    ["Snowy Peaks","#426e9c #a8d4ed #f7faff","#6887aa #92aec7 #faffff","#a3bdd1 #627fa1 #304866","#f4fbff #afcde2 #6786ac"],
+    ["Storm Pass","#19273e #505d72 #a4b6ba","#495675 #657697 #aabdd1","#526579 #354960 #1d3042","#567073 #364656 #172338"],
+    ["Night Siege","#090f2c #233567 #736998","#363966 #535686 #899ac2","#30395a #1c284c #101931","#34405c #232940 #0e1326"]
+  ].map(([name,sky,peaks,hills,ground])=>({name,sky:sky.split(" "),peaks:peaks.split(" "),hills:hills.split(" "),ground:ground.split(" ")}));
+  const fieldIndex=()=> G.level ? G.level-1 : (G.wave-1)%fields.length;
+
+  // A distant building site on the ridge, separate from the three playable towers.
+  function drawCastle(){
+    const level=G.level, p=G.build, w=innerWidth, h=innerHeight;
+    const time=G.gameOver&&!G.won ? p*currentCastle().seconds : G.t;
+    const span=46+level*7, keep=60+level*12;
+    const above=G.groundY-G.towers[0].maxH-92;
+    const stacked=above>222;
+    const base=stacked ? Math.min(above,h*.46) : h*.57;
+    const left=stacked ? 0 : G.towers[2].x+31;
+    const scale=Math.max(.2,Math.min(1.55,(base-72)/186,(w-left-18)/220));
+    const center=Math.max(w*.145,left+scale*109);
+    const ink="#29304a", trim="#f9ce78";
+    const roof=["#336793","#a14332","#3e6496","#2f506a","#653c83"][level-1];
+    const night=level===5;
+    function rect(color,x,y,width,height){
+      ctx.fillStyle=color;ctx.fillRect(x,y,width,height);
+    }
+    function poly(color,...xy){
+      ctx.fillStyle=color;ctx.beginPath();
+      for(let i=0;i<xy.length;i+=2) ctx.lineTo(xy[i],xy[i+1]);
+      ctx.closePath();ctx.fill();
+    }
+    function line(color,size,x,y,a,b){
+      ctx.strokeStyle=color;ctx.lineWidth=size;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke();
+    }
+    const stage=(start,end)=>clamp((p-start)/(end-start),0,1);
+    ctx.save();
+    ctx.translate(center,base);ctx.scale(scale,scale);
+    const edge=span+25;
+    const ridge=fields[fieldIndex()].hills;
+    const horizon=(G.groundY-base-22)/scale;
+    // A rocky outcrop joins the existing foreground without covering the road.
+    const cliff=ctx.createLinearGradient(0,0,0,horizon);
+    cliff.addColorStop(0,night?"#353759":"#63617a");
+    cliff.addColorStop(1,ridge[2]);
+    poly(cliff,-center/scale,42,-edge,0,edge,0,edge+14,28,edge+22,64,
+         edge+55,horizon*.72,edge+116,horizon,-center/scale,horizon);
+    for(let i=-edge;i<edge;i+=13){
+      const d=23+Math.sin(i*11)*15;
+      poly("#20193835",i,3,i+12,2,i+4,d,i+8,d+11,i-7,d+28);
+      poly("#ffdcc92a",i+7,6,i+14,5,i+8,d);
+    }
+    poly(ridge[2],-center/scale,55,-edge,21,-edge+26,40,-21,52,33,68,edge-10,47,edge+80,horizon,-center/scale,horizon);
+    // Overlapping tree lines soften the transition from the cliffs to the lane.
+    for(let row=0;row<2;row++){
+      const color=row ? ridge[2] : ridge[1];
+      const band=horizon*(row ? .89:.72);
+      for(let x=-Math.floor(center/scale);x<edge+65;x+=7){
+        const y=band+Math.sin(.055*x+row)*horizon*.05;
+        const height=(13+9*Math.sin(x*13))*Math.min(1,horizon/140);
+        rect(color,x-4,y,8,horizon-y);
+        poly(color,x-7,y+1,x,y-height,x+7,y+1);
+      }
+    }
+    rect(fields[fieldIndex()].ground[0],-edge,-1,edge*2,5);
+    rect(ink,-span-16,-4,2*span+32,5);
+    rect("#cabba9",-span-17,-5,2*span+34,3);
+
+    function flag(x,y,size){
+      line(ink,1.6,x,y,x,y-size);
+      fxOval(x,y-size,1.7,1.7,trim);
+      const wave=Math.sin(time*4+x)*2;
+      poly("#b33040",x,y-size+1,x+8,y-size+2,x+17,y-size+wave,x+13,y-size+5,
+           x+16,y-size+9+wave,x+7,y-size+10,x,y-size+9);
+      rect(trim,x+3,y-size+3,2,5);
+    }
+    function worker(x,y,phase){
+      const beat=time*4+phase, lift=Math.max(0,Math.sin(beat));
+      ctx.save();ctx.translate(x,y);
+      if(phase>1)ctx.scale(-1,1);
+      line(ink,3,-2,-7,-4,-1);line(ink,3,1,-7,4,-1);
+      ctx.translate(0,1-lift);
+      poly(phase>1?"#ba5638":"#c78632",-3,-14,3,-14,4,-6,-4,-6);
+      rect("#523c40",-4,-8,8,2);
+      fxOval(1,-16,3.5,3.5,"#f4ba81");
+      fxOval(0,-18,4,2.5,ink);
+      rect(trim,-4,-18,9,1);
+      const hand=7-lift*3, rise=-8-lift*7;
+      line("#663e36",2.5,0,-12,hand,rise);
+      line("#573526",1.5,hand,rise,hand+4,rise+4-10*lift);
+      rect("#343344",hand+1,rise+2-10*lift,6,3);
+      ctx.restore();
+    }
+    function scaffold(x,y,width){
+      for(let side of [-1,1]){
+        const post=x+side*(width/2+3);
+        rect("#7e5036",post-1.5,y-5,3,-y+1);
+        rect("#dc9e61",post-1.5,y-5,1,-y+1);
+      }
+      for(let j=-4;j>y+8;j-=18){
+        line("#734733",2,x-width/2-3,j,x+width/2+3,Math.max(y,j-18));
+        line("#a36c44",1.5,x+width/2+3,j,x-width/2-3,Math.max(y,j-18));
+      }
+      rect("#573525",x-width/2-6,y,width+12,4);
+      rect("#dba165",x-width/2-6,y,width+12,1.5);
+    }
+    function turret(x,width,height,progress,spire){
+      if(progress<=0) return;
+      const top=-4-height*Math.min(1,progress/.82);
+      const a=x-width/2;
+      ctx.save();
+      ctx.beginPath();ctx.rect(a,top,width,-top);ctx.clip();
+      const wall=ctx.createLinearGradient(a,0,a+width,0);
+      wall.addColorStop(0,night?"#434671":"#666784");
+      wall.addColorStop(.32,night?"#747bac":"#aeacbe");
+      wall.addColorStop(1,night?"#b5aada":"#f4d8b1");
+      rect(wall,a,top,width,-top);
+      for(let j=-5;j>top-6;j-=7){
+        rect("#22294255",a,j,width,1);
+        for(let k=a+((j%2)?6:0);k<a+width;k+=13)rect("#22294240",k,j,1,7);
+      }
+      for(let y=-21;y>4-height;y-=23){
+        const count=Math.max(1,Math.floor(width/14));
+        for(let i=0;i<count;i++){
+          const slit=a+(i+.5)*width/count;
+          rect(ink,slit-2.5,y,5,10);fxOval(slit,y,2.5,2.5,ink);
+          rect("#ffd680",slit,y,1.5,8);
+        }
+      }
+      ctx.restore();
+      if(progress<.82) return;
+      const finish=(progress-.82)/.18;
+      rect(ink,a-2,top,width+4,5);rect(trim,a-2,top+1,width+4,1);
+      if(spire){
+        const peak=top-finish*(width*.8+6);
+        poly(ink,a-4,top,x,peak-2,a+width+4,top);
+        poly(roof,a-2,top-1,x,peak,a+width+2,top-1);
+        poly("#ffffff38",x,peak,a+width+2,top-1,x+3,top-1);
+        if(progress===1)flag(x,peak,15);
+      }else{
+        for(let k=a;k<a+width-2;k+=9)rect("#e1c5a7",k,top-finish*6,5,finish*6);
+        if(progress===1)flag(x,top,20);
+      }
+    }
+
+    // Build the curtain wall, flanking turrets and main keep in separate passes.
+    const wall=stage(0,.29), sides=stage(.24,.65), main=stage(.55,1);
+    const wallH=22+level*2, sideH=37+level*6;
+    if(level>=3) for(const sign of [-1,1]){
+      turret(sign*32,19,keep-16,stage(.38,.89),true);
+    }
+    const keepW=34+level*3;
+    turret(0,keepW,keep,main,level>=4);
+    const y=-4-wall*wallH;
+    rect(night?"#61648b":"#a39fae",-span,y,span*2,-y-3);
+    for(let j=-5;j>y;j-=6){
+      rect("#30304b88",-span,j,2*span,1);
+      for(let i=-span+(j%12===-5?6:0);i<span;i+=13)
+        rect("#30304b55",i,j,1,Math.min(6,j-y)*-1);
+    }
+    rect("#e5c69c",-span,y,2*span,2);
+    if(wall===1){
+      for(let i=-span;i<span-5;i+=9)rect("#d5bfaa",i,y-5,5,5);
+      fxOval(0,-15,11,11,ink);rect(ink,-11,-15,22,12);
+      fxOval(0,-15,8,8,"#6f3932");rect("#6f3932",-8,-15,16,12);
+      rect("#311e2a",-1,-23,2,20);
+      for(let side of [-1,1]){
+        rect("#aa2742",side*19-3,y+4,7,14);
+        rect(trim,side*19,y+6,1,9);
+      }
+    }
+    for(const side of [-1,1]) turret(side*span,23+level,sideH,sides,level>=2);
+    if(level===5) for(const side of [-1,1]) turret(side*53,14,51,stage(.65,.98),true);
+
+    if(p<1){
+      if(wall<1){
+        for(let sign of [-1,1])worker(sign*span*(.5+.27*Math.sin(time)),y,sign+1);
+      }else if(sides<1){
+        for(let sign of [-1,1]){
+          const deck=-4-sideH*Math.min(1,sides/.82);
+          scaffold(sign*span,deck,23+level);
+          worker(sign*span,deck,sign+1);
+        }
+      }else{
+        const deck=-4-keep*Math.min(1,main/.82);
+        scaffold(0,deck,keepW);
+        for(let sign of [-1,1])worker(sign*(keepW*.42+Math.sin(time)*2),deck,sign+1);
+      }
+    }
+    ctx.restore();
+  }
+
+  function atmosphere(){
+    const n=fieldIndex(), w=innerWidth, h=G.groundY, t=G.t;
+    ctx.save();
+    if(n===4){
+      for(let x=w*.32;x<w;x+=114){
+        const y=h-47, flicker=Math.sin(t*15+x);
+        ctx.fillStyle="#362331";ctx.fillRect(x-2,y,4,47);
+        const halo=ctx.createRadialGradient(x,y,1,x,y,44+flicker*4);
+        halo.addColorStop(0,"#ffad3eb0");halo.addColorStop(1,"#ff6f1600");
+        fxOval(x,y,49,49,halo);
+        fxOval(x+flicker,y-5,5,10+flicker*3,"#ff731d");
+        fxOval(x,y-4,3,6+flicker,"#fff098");
+        for(let j=0;j<4;j++){
+          const p=(t*.9+j*.24)%1;
+          fxOval(x+p*8+2*Math.sin(j+t*5),y-10-p*30,1-p,2-p,"#ffb63e");
+        }
+      }
+    }else if(n===3){
+      const flash=t%7;
+      if(flash<.4){
+        ctx.globalAlpha=(1-flash/.4)*.35;
+        ctx.fillStyle="#dceaff";ctx.fillRect(0,0,w,h);
+        ctx.strokeStyle="white";ctx.lineWidth=2;ctx.beginPath();
+        for(let j=0;j<22;j++) ctx.lineTo(w*.58-j*3+Math.sin(j*17)*9,h*j*.025);
+        ctx.stroke();
+      }
+      ctx.globalAlpha=.4;ctx.strokeStyle="#c5e8ff";ctx.lineWidth=1;ctx.beginPath();
+      for(let i=0;i<w*.26;i++){
+        const y=(i*79.45+t*(450+i%7*24))%h;
+        const x=(i*131.2+w-y*.23+w)%w;
+        ctx.moveTo(x,y);ctx.lineTo(x-4,y+16);
+      }
+      ctx.stroke();
+    }else if(n){
+      for(let i=0;i<w*(n===2 ? .17:.036);i++){
+        const y=(i*91.7+t*(28+i%9*4))%h;
+        const x=(w+i*73.9+Math.sin(i+t*1.5)*18+y*.35)%w;
+        ctx.globalAlpha=.5+.35*Math.sin(i+t);
+        if(n===2) fxOval(x,y,1+i%3*.5,1+i%3*.5,"#fff");
+        else{
+          ctx.save();ctx.translate(x,y);ctx.rotate(t*2+i);
+          fxOval(0,0,4,1.8,i%2?"#ffce57":"#e96a26");ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
   const landscape = document.createElement("canvas");
   function drawBackground(){
-    if(landscape.width!==canvas.width || landscape.height!==canvas.height || landscape.dataset.size!==innerWidth+"x"+innerHeight){
+    if(landscape.field!==fieldIndex() || landscape.width!==canvas.width || landscape.height!==canvas.height || landscape.dataset.size!==innerWidth+"x"+innerHeight){
+      landscape.field=fieldIndex();
       landscape.width=canvas.width;
       landscape.height=canvas.height;
       landscape.dataset.size=innerWidth+"x"+innerHeight;
@@ -1546,9 +2202,14 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       paintValley(brush);
     }
     ctx.drawImage(landscape,0,0,innerWidth,innerHeight);
+    if(G.level) drawCastle();
+    atmosphere();
   }
   function paintValley(c){
     const w=innerWidth, h=innerHeight, floor=G.groundY;
+    const n=fieldIndex(), field=fields[n];
+    let seed = 42;
+    const scatter = () => (seed = seed*16807 % 2147483647)/2147483647;
     function gradient(y,end,colors){
       const g=c.createLinearGradient(0,y,0,end);
       colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
@@ -1561,38 +2222,57 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       c.closePath();
       c.fill();
     }
-    c.fillStyle=gradient(0,floor,["#304475","#977ba0","#ffa986","#ffdf9b","#ffedbe"]);
+    c.fillStyle=gradient(0,floor,field.sky);
     c.fillRect(0,0,w,h);
-    const sx=w*.74, sy=floor*.42, r=Math.min(w,h)*.073;
+    const sx=w*.74, sy=floor*(n===4 ? .28:.39), r=Math.min(w,h)*.073;
+    if(n!==3){
     const light=c.createRadialGradient(sx,sy,r,sx,sy,r*4);
-    light.addColorStop(0,"#ffdf88aa");
+    light.addColorStop(0,n===4?"#b5d4ff55":"#ffdf88aa");
     light.addColorStop(1,"#ffcf8000");
     c.fillStyle=light;
     c.fillRect(0,0,w,h);
-    c.fillStyle="#fff5c6";
+    c.fillStyle=n===4?"#e6edff":"#fff5c6";
     c.beginPath(); c.arc(sx,sy,r,0,Math.PI*2); c.fill();
-    for(let i=0;i<50;i++){
+    }
+    if(n===4) for(let i=0;i<120;i++){
       c.fillStyle="#fff3c88a";
-      c.fillRect((i*137.3)%w,(i*41.1)%(floor*.27),1.5,1.5);
+      const size=.6+scatter()*1.5;
+      c.fillRect(scatter()*w,scatter()*floor*.51,size,size);
     }
     for(let i=0;i<14;i++){
       const x=(i*237)%w,y=floor*(.24+.25*Math.sin(i*19.7)**2);
-      polygon("#ffe1bd55",[[x-76,y],[x,y-4],[x+28,y-10],[x+66,y-6],[x+104,y]]);
+      polygon(n>=3?"#0a142d40":"#fff4e078",[[x-76,y],[x,y-4],[x+28,y-10],[x+66,y-6],[x+104,y]]);
     }
     for(let i=-1;i<w/140+1;i++){
-      const x=i*140, y=floor*(.51+.11*Math.sin(i*2.5));
-      polygon("#987695",[[x-200,floor],[x-64,y+54],[x,y],[x+190,floor]]);
-      polygon("#c28993",[[x,y],[x+190,floor],[x+50,floor],[x+30,y+70]]);
-      polygon("#f9c1aa",[[x-35,y+30],[x,y],[x+24,y+(floor-y)*24/190],[x+4,y+11],[x-7,y+22],[x-9,y+15]]);
+      const x=i*140, y=floor*((n===2 ? .38:n===0 ? .64:.51)+.11*Math.sin(i*2.5));
+      polygon(field.peaks[0],[[x-200,floor],[x-64,y+54],[x,y],[x+190,floor]]);
+      polygon(field.peaks[1],[[x,y],[x+190,floor],[x+50,floor],[x+30,y+70]]);
+      if(n===2) polygon("#f6fcff",[[x-64,y+54],[x,y],[x+53,y+(floor-y)*53/190],[x+25,y+27],[x+18,y+52],[x-6,y+21],[x-27,y+52],[x-25,y+35]]);
+      else polygon(field.peaks[2],[[x-35,y+30],[x,y],[x+24,y+(floor-y)*24/190],[x+4,y+11],[x-7,y+22],[x-9,y+15]]);
     }
-    for(const [layer,color] of ["#735f83","#455778","#26455b"].entries()){
+    for(const [layer,color] of field.hills.entries()){
       const ridge=x=>floor*(.66+.12*layer+.046*Math.sin(x*.012+layer*4)+.033*Math.sin(x*.023));
       for(let x=0;x<w;x+=5){
         const y=ridge(x);
         c.fillStyle=color;
         c.fillRect(x,y,6,floor-y);
         if(layer){
-          const height=layer*(9+16*Math.sin(x*17)**2);
+          const height=layer*(9+16*scatter());
+          if(n===1){
+            if(x%15===0){
+              const top=y-height*.7-10*scatter();
+              c.fillStyle="#652f28";
+              c.fillRect(x-2,top,4,y-top+3);
+              const colors=layer===1?["#ad4325","#d86a29","#efa13c"]:["#742b28","#9d3624","#cf5721"];
+              for(let k=0;k<12;k++){
+                c.fillStyle=colors[Math.floor(k/4)];
+                c.beginPath();
+                c.arc(x+scatter()*21-10,top+scatter()*12-k,5+scatter()*6,0,Math.PI*2);
+                c.fill();
+              }
+            }
+            continue;
+          }
           for(let k=0;k<3;k++){
             const b=height*(.11+.04*k), top=y-height+k*height*.24;
             polygon(color,[[x,top],[x-b,top+height*.58],[x+b,top+height*.58]]);
@@ -1600,17 +2280,15 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
         }
       }
     }
-    c.fillStyle=gradient(floor-20,h,["#65867a","#344d52","#162537"]);
+    c.fillStyle=gradient(floor-20,h,field.ground);
     c.fillRect(0,floor-20,w,h-floor+20);
-    c.fillStyle="#dfad78";
+    c.fillStyle=n===2?"#ffffff":n>=3?"#788095":"#dfad78";
     c.fillRect(0,floor-2,w,5);
-    let seed = 42;
-    const scatter = () => (seed = seed*16807 % 2147483647)/2147483647;
     for(let i=0;i<w*.65;i++){
       const x=scatter()*w,y=floor+5+scatter()*(h-floor);
       c.fillStyle=i%2?"#13283c55":"#f8cc8638";
       c.fillRect(x,y,3+i%13,2);
-      if(i%3===0) polygon("#94ad79",[[x,floor-2],[x-3,floor-4-i%10],[x+3,floor-2]]);
+      if(i%3===0) polygon(field.ground[0],[[x,floor-2],[x-3,floor-4-i%10],[x+3,floor-2]]);
     }
   }
 
@@ -1780,6 +2458,17 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
   // ===== Update =====
   function update(dt){
     layout();
+    updateMasonry(dt);
+    if(G.won) return;
+    if(G.defeatAt!==null){
+      G.shakeT=Math.max(0,G.shakeT-dt);
+      if(G.t>=G.defeatAt){
+        G.defeatAt=null;
+        UI.endOverlay.style.display="flex";
+        ignoreInputUntil=performance.now()+200;
+      }
+      return;
+    }
 for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
      // ✅ always animate archers (even on game over)
   for(const a of G.archers){
@@ -1832,7 +2521,6 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       e.y = G.groundY;
 
       if(e.state==="alive"){
-        e.stepT += dt * (3.5 + e.speed*0.03);
         if(e.stunT > 0) e.stunT = Math.max(0, e.stunT - dt);
       }
 
@@ -1853,8 +2541,9 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         continue;
       }
 
-      if(t && e.x <= stopX){
+      if(t && t.hp>0 && e.x <= stopX){
         e.attack = true;
+        e.brace = Math.min(1,e.brace+dt*7);
         e.atkT -= dt;
         if(e.atkT <= 0){
           e.atkT = e.atkCd;
@@ -1864,7 +2553,10 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         }
       } else {
         e.attack = false;
-        e.x -= e.speed * dt;
+        const distance=e.speed*dt;
+        e.x-=distance;
+        e.gait=(e.gait+distance/(e.scale*e.strideLength))%1;
+        e.brace=Math.max(0,e.brace-dt*9);
       }
     }
 
@@ -1949,9 +2641,16 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     // cleanup
     G.enemies = G.enemies.filter(e => e.state !== "dead");
 
+    // Resolve tower damage first, so a final lethal hit cannot also award victory.
+    if(G.level && aliveArchers()>0){
+      G.build=Math.min(1,G.t/currentCastle().seconds);
+      progressHud();
+      if(G.build===1){finishCastle();return;}
+    }
     const anyAlive = G.enemies.some(e=>e.state==="alive" || e.state==="dying");
     const allSpawned = (G.spawnedThisWave >= G.enemiesToSpawn);
     if(allSpawned && !anyAlive && aliveArchers()>0){
+      if(G.waveClearT===0) crowd();
       G.waveClearT += dt;
       if(G.waveClearT > 1.05) startWave(G.wave+1);
     } else {
@@ -1984,49 +2683,20 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     ctx.translate(sx, sy);
 
     drawBackground();
-
-    // towers
-    for(const t of G.towers){
-      const h = towerHeight(t);
-      const x = t.x - t.w/2;
-      const y = t.baseY - h;
-      if(t.hp<=0){
-        ctx.fillStyle = "#3c3f46";
-        ctx.fillRect(x-10, t.baseY-14, t.w+20, 14);
-        continue;
-      }
-
-      const stone = ctx.createLinearGradient(x,0,x+t.w,0);
-      stone.addColorStop(0,"#56607c");
-      stone.addColorStop(.65,"#a6a7b9");
-      stone.addColorStop(1,"#ebc4a2");
-      ctx.fillStyle = stone;
-      ctx.fillRect(x, y, t.w, h);
-
-      ctx.fillStyle="#27304b55";
-      for(let j=0;j<h-1;j+=11){
-        ctx.fillRect(x,y+j,t.w,1);
-        ctx.fillRect(x+t.w*(j%2 ? .3 : .7),y+j,1,Math.min(11,h-j));
-      }
-      for(let j=25;j<h-16;j+=48){
-        ctx.fillStyle="#27304b";
-        ctx.fillRect(t.x-3,y+j,6,15);
-        ctx.fillStyle="#ffcf79";
-        ctx.fillRect(t.x,y+j+2,2,11);
-      }
-      ctx.fillStyle="#394160";
-      for(let i=0;i<3;i++) ctx.fillRect(x-4+i*t.w/2,y-17,8,6);
-      ctx.fillRect(x-4, y-12, t.w+8, 14);
-      ctx.fillStyle="#ffcd78";
-      ctx.fillRect(x-4,y-3,t.w+8,2);
-
-      ctx.fillStyle = "rgba(0,0,0,.35)";
-      ctx.fillRect(x, y-76, t.w, 4);
-      ctx.fillStyle = t.hp<30 ? "#ff7964" : "#80efbb";
-      ctx.fillRect(x, y-76, t.w*(t.hp/100), 4);
-
-
+    if(G.started && !G.gameOver && !G.level){
+      ctx.save();
+      ctx.textAlign="center";
+      ctx.font="bold 16px Georgia,serif";
+      const label=G.waveClearT>0?"Wave cleared!":"Wave "+G.wave+"  ·  "+fields[fieldIndex()].name;
+      ctx.globalAlpha=G.waveClearT>0?1:clamp(3-G.t+G.waveStart,0,1);
+      const width=ctx.measureText(label).width+36;
+      ctx.fillStyle="#101a32dc";ctx.beginPath();
+      ctx.roundRect(W/2-width/2,H-43,width,32,12);ctx.fill();
+      ctx.fillStyle="#ffdc99";ctx.fillText(label,W/2,H-21);
+      ctx.restore();
     }
+
+    for(const tower of G.towers) drawTower(tower);
 
     // archers
     for(const a of G.archers){
@@ -2198,12 +2868,17 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   function setPaused(value){
     if(!G.started || G.gameOver || paused === value) return;
     paused = value;
+    if(audio.ctx){
+      if(paused) audio.ctx.suspend().catch(()=>{});
+      else audio.ctx.resume().catch(()=>{});
+    }
     aiming = false;
     document.querySelector(".hud").inert = paused;
     menu.style.display = paused ? "flex" : "none";
     if(paused){
       document.getElementById("pauseStats").textContent =
-        "Wave " + document.getElementById("wave").textContent +
+        (G.level ? "Level "+G.level+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · " : "")+
+        fields[fieldIndex()].name+" · Wave " + localWave() +
         " · Archers remaining " + aliveArchers();
       resume.focus();
     }else{
@@ -2239,30 +2914,38 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     if(e.key==="3") activateRocks();
   }, {passive:false});
 
-  function startGame(){
-    if(G.started) return;
+  function startGame(level){
     ensureAudio();
-    if(audio.ctx && audio.ctx.state === "suspended"){
-      audio.ctx.resume().catch(()=>{});
-    }
-    G.started = true;
-    UI.overlay.style.display = "none";
-    ignoreInputUntil = performance.now() + 150;
+    if(audio.ctx?.state==="suspended") audio.ctx.resume().catch(()=>{});
+    G.level=level;
+    G.bank=0;
+    G.started=true;
+    UI.overlay.style.display="none";
+    ignoreInputUntil=performance.now()+150;
     reset();
   }
-  UI.startBtn.addEventListener("click", startGame);
-  UI.overlay.addEventListener("pointerdown", (ev)=>{
-    ev.preventDefault();
-    startGame();
-  }, {passive:false});
-
-  UI.playAgainBtn.addEventListener("click", ()=>{
-    ignoreInputUntil = performance.now() + 150;
+  UI.startBtn.onclick=()=>startGame(1);
+  document.getElementById("endlessBtn").onclick=()=>startGame(0);
+  UI.advance.onclick=()=>{
+    if(!G.won) return;
+    if(G.level===castles.length){startGame(1);return;}
+    G.bank+=G.crowns;
+    G.level++;
+    ignoreInputUntil=performance.now()+150;
     reset();
+  };
+  UI.playAgainBtn.onclick=()=>{
+    ignoreInputUntil=performance.now()+150;
+    reset();
+  };
+  document.querySelectorAll(".home").forEach(button=>button.onclick=()=>{
+    if(paused) setPaused(false);
+    G.started=false;
+    G.level=G.bank=0;
+    reset();
+    UI.overlay.style.display="flex";
+    UI.startBtn.focus({preventScroll:true});
   });
-  UI.endOverlay.addEventListener("pointerdown", (ev)=>{
-    ev.preventDefault();
-  }, {passive:false});
 
   // ===== Frame loop =====
   let last = performance.now();
@@ -2275,7 +2958,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     }
     G.t += dt;
 
-    if(G.started) update(dt);
+    if(G.started){update(dt);score();}
     draw();
 
     requestAnimationFrame(frame);
