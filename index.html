@@ -235,6 +235,11 @@
     #victory{justify-content:flex-end;align-items:center}
     #victory .panel{width:40vw;margin:0}
   }
+  #buildHud.boss{border-color:#ff8962;background:#321829f2}
+  #buildHud.boss progress::-webkit-progress-value{background:linear-gradient(90deg,#c02d49,#ff8962)}
+  #buildHud.boss progress::-moz-progress-bar{background:#ed544f}
+  #buildHud.boss span{color:#ffb09a}
+  @media(max-width:360px){#castleName{font-size:11px}}
 </style>
 </head>
 <body>
@@ -331,7 +336,7 @@
 <div id="overlay" class="overlay">
   <div class="panel">
     <h1 class="title">Oz Tower Attack</h1>
-    <p class="sub">Guard three towers while your workers build five castles. Keep at least one tower standing until construction reaches 100% to win each level.</p>
+    <p class="sub">Guard three towers while your workers build five castles. At 100% construction, defeat the enemy commander to win the level. Keep at least one tower standing.</p>
     <p class="sub"><b>Tap or click to shoot.</b> Aim above the approaching knights and use your powers when they close in.</p>
     <div class="startRow">
       <button id="startBtn" class="startBtn">Castle Campaign</button>
@@ -339,7 +344,9 @@
     </div>
     <details><summary>Controls &amp; game modes</summary>
     <ul class="bullets">
-      <li>In Campaign, each completed castle brings you to a new battlefield with fresh towers. In Endless, survive as many waves as possible.</li>
+      <li>In Campaign, each completed castle brings you to a new battlefield with fresh towers. In Endless, a boss arrives every 60 seconds of play.</li>
+      <li>Stop ladder carriers before they reach the top or you lose the tower. Watch for cavalry charges and heavy rams.</li>
+      <li>Boss rounds replace the current wave. Powers take a chunk of boss health. Keep shooting until the red bar is empty.</li>
       <li>Enemies attack the rightmost standing tower first. Each surviving archer shoots once per volley.</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
       <li>Earn <b>1/2/3 crowns</b> per volley based on hits.</li>
@@ -566,7 +573,7 @@ function addScoreToLeaderboard(name, score){
     const now=ac.currentTime;
     if(nextBeat<now) nextBeat=now+.01;
     // Schedule ahead on the audio clock so rendering speed doesn't set the tempo.
-    const step=.245-.009*fieldIndex();
+    const step=G.boss ? .18 : .245-.009*fieldIndex();
     while(nextBeat<now+.11){
       const k=beat%8, bar=Math.floor(beat/8)%8;
       const root=[146.83,130.81,98,110,146.83,174.61,130.81,110][bar];
@@ -586,7 +593,7 @@ function addScoreToLeaderboard(name, score){
         note("music",f,nextBeat,step*5,.105,"sine",f,.09);
         note("music",f*2.003,nextBeat,step*4,.025,"sine",f*2,.08);
       }
-      const pressure=Math.min(1,G.enemies.length/8);
+      const pressure=G.boss ? 1 : Math.min(1,G.enemies.length/8);
       if(k===0 || k===4 || (pressure>.35 && (k===3 || k===6))){
         note("music",142,nextBeat,.36,.25+pressure*.23,"sine",47);
         note("music",210,nextBeat,.1,.11,"triangle",88);
@@ -683,6 +690,10 @@ function addScoreToLeaderboard(name, score){
     scout:  { name:"Scout",  hpMul:0.70, spdMul:1.50, dmgMul:0.90, r:14 },
     soldier:{ name:"Soldier",hpMul:1.00, spdMul:1.00, dmgMul:1.00, r:16 },
     shield: { name:"Shield", hpMul:1.20, spdMul:0.90, dmgMul:1.05, r:17, block:0.35, dr:0.70 },
+    ladder: { name:"Climber", hpMul:.84, spdMul:1.05, dmgMul:1, r:17 },
+    ram:    { name:"Ram", hpMul:2.2, spdMul:.78, dmgMul:5.4, r:32 },
+    cavalry:{ name:"Cavalry", hpMul:1.18, spdMul:1.92, dmgMul:1.65, r:24 },
+    boss:   { name:"Commander", hpMul:1, spdMul:1, dmgMul:1, r:32 },
     brute:  { name:"Brute",  hpMul:1.90, spdMul:0.72, dmgMul:1.25, r:18 },
   };
 
@@ -700,6 +711,7 @@ function addScoreToLeaderboard(name, score){
     build:0,
     won:false,
     bank:0,
+    boss:null, bosses:0, bossStart:0, logCast:0,
 
     t: 0,
     wave: 1,
@@ -1012,9 +1024,8 @@ function addScoreToLeaderboard(name, score){
     return "brute";
   }
 
-  function makeEnemy(w){
+  function makeEnemy(w,type=chooseTypeForWave(w)){
     const W = innerWidth;
-    const type = chooseTypeForWave(w);
     const T = ENEMY[type];
 
     const baseHp = 58 + (w-1)*15;
@@ -1038,8 +1049,9 @@ function addScoreToLeaderboard(name, score){
 
       state:"alive", // alive|dying|dead
       attack:false,
-      atkCd: rand(0.35,0.60),
-      atkT: rand(0.05,0.25),
+      atkCd: type==="ram" ? 1.65 : type==="cavalry" ? .88 : rand(.35,.6),
+      atkT: type==="ram" ? .85 : rand(.05,.25),
+      raise:0, climbed:0, climb:0, travel:0, charged:false,
 
       // One full left/right cycle, in unscaled character pixels.
       strideLength: clamp(22 + speed/scale*.21, 25, 42),
@@ -1081,14 +1093,121 @@ function makeArcher(towerIndex){
   const currentCastle=()=>castles[G.level-1];
   const localWave=()=>G.level ? G.wave-G.level+1 : G.wave;
 
-  function progressHud(){
-    UI.buildHud.hidden=!G.level || G.gameOver || !G.started;
-    if(UI.buildHud.hidden) return;
-    const pct=Math.floor(G.build*100);
-    if(UI.construction.value!==pct || G.build===0){
-      UI.construction.value=pct;
-      UI.buildText.textContent=pct+"% built";
+  // Siege units occupy existing spawn slots. The first wave introduces all three.
+  function waveUnit(slot){
+    if(slot===1) return "ladder";
+    if(slot===3) return "ram";
+    if(slot===5) return "cavalry";
+    if(slot>6 && slot%6===4) return ["ram","ladder","cavalry"][(G.wave+Math.floor(slot/6))%3];
+    return chooseTypeForWave(G.wave);
+  }
+
+  const commanders=[
+    {name:"The Briar Lord",color:"#287c5e",shade:"#103f3e",crest:0,period:1.45,force:12},
+    {name:"The Ember Duke",color:"#bd4330",shade:"#70213e",crest:1,period:1.22,force:12},
+    {name:"The Frost Queen",color:"#409ace",shade:"#243980",crest:2,period:1.72,force:19},
+    {name:"The Storm Herald",color:"#3951ae",shade:"#182353",crest:3,period:1.05,force:14},
+    {name:"The Eclipse King",color:"#994ba6",shade:"#391647",crest:4,period:1.25,force:18}
+  ];
+  const reach={ladder:32,ram:48,cavalry:41,boss:38};
+  const bossDue=()=>G.level ? currentCastle().seconds : (G.bosses+1)*60;
+
+  function startBoss(){
+    const rank=G.level || G.bosses+1;
+    const commander=commanders[(rank-1)%commanders.length];
+    const boss=makeEnemy(G.wave,"boss");
+    const scale=1.88+.085*commander.crest;
+    const hp=Math.round((26+(G.wave-1)*1.7)*(15+rank*3));
+    const x=innerWidth-44;
+    const speed=Math.max(25,(x-rightmostAliveTower().x-50)/(10-.55*commander.crest));
+    Object.assign(boss,{x,scale,speed,hp,hpMax:hp,commander,atkCd:commander.period,
+      atkT:commander.period,blows:0,flash:0,strideLength:clamp(24+speed/scale*.2,25,40)});
+    G.boss=boss;
+    G.enemies=[boss];
+    G.waveClearT=0;
+    G.bossStart=G.t;
+    G.spawnedThisWave=G.enemiesToSpawn;
+    shake(3);
+    if(audio.ctx){
+      const now=audio.ctx.currentTime;
+      for(const [i,f] of [110,82.4,73.42,146.83].entries()){
+        note("effects",f,now+i*.22,.8,.33,"triangle",f*.98,.06);
+        note("effects",f*2,now+i*.22,.65,.15,"sine",f*2,.05);
+      }
     }
+  }
+
+  function updateRound(){
+    if(G.level) G.build=Math.min(1,G.t/currentCastle().seconds);
+    if(!G.boss && G.t+1e-7>=bossDue()){
+      if(G.level) G.build=1;
+      startBoss();
+    }
+    if(G.boss?.state==="dead"){
+      G.boss=null;
+      G.bosses++;
+      if(G.level){finishCastle();return;}
+      crowd();
+      startWave(G.wave+1);
+    }
+    progressHud();
+  }
+
+  function progressHud(){
+    const hidden=G.gameOver || !G.started;
+    if(UI.buildHud.hidden!==hidden) UI.buildHud.hidden=hidden;
+    if(UI.buildHud.hidden) return;
+    const boss=G.boss;
+    const remaining=Math.ceil(bossDue()-G.t);
+    const pct=boss ? Math.ceil(100*Math.max(0,boss.hp)/boss.hpMax)
+      : G.level ? Math.floor(G.build*100) : Math.floor((60-remaining)*100/60);
+    const name=boss ? "Boss · "+boss.commander.name :
+      G.level ? G.level+"/5 · "+currentCastle().name :
+      G.waveClearT>0 ? "Wave cleared!" : fields[fieldIndex()].name;
+    const text=boss ? (pct ? pct+"% HP" : "Defeated") :
+      G.level ? pct+"% built" : "Boss in "+remaining+"s";
+    if(UI.castleName.textContent!==name){
+      UI.castleName.textContent=name;
+      UI.buildHud.classList.toggle("boss",!!boss);
+      UI.construction.setAttribute("aria-label",boss?"Boss health":G.level?"Castle construction":"Time to boss");
+    }
+    if(UI.buildText.textContent!==text) UI.buildText.textContent=text;
+    if(UI.construction.value!==pct) UI.construction.value=pct;
+  }
+
+  function updateClimber(e,t,dt){
+    if(e.anchor && e.anchor.hp<=0){
+      startEnemyDeath(e);
+      return;
+    }
+    e.anchor=t;
+    e.raise=Math.min(1,e.raise+dt/.85);
+    const height=towerHeight(t);
+    e.ladderH=height+9;
+    if(e.raise===1 && !e.stunT) e.climbed+=dt*44;
+    const top=Math.max(20,height-10);
+    e.climb=Math.min(1,e.climbed/top);
+    e.baseX=t.x+t.w/2+reach.ladder;
+    e.x=e.baseX-19*e.climb;
+    e.y=G.groundY-top*e.climb;
+    e.brace=1;
+    if(e.climb>=1){
+      damageRightmostTower(t.hp);
+      startEnemyDeath(e);
+    }
+  }
+
+  function powerHit(e,kind,dt=0){
+    if(e.type!=="boss"){killEnemyInstant(e);return;}
+    // A rolling log crosses several frames, but only counts once per cast.
+    if(kind==="log"){
+      if(e.lastLog===G.logCast) return;
+      e.lastLog=G.logCast;
+    }
+    const fraction=kind==="log" ? .2 : kind==="oil" ? .065*dt : .09;
+    e.hp=Math.max(0,e.hp-e.hpMax*fraction);
+    e.flash=.09;
+    if(e.hp===0) startEnemyDeath(e);
   }
 
   function finishCastle(){
@@ -1118,7 +1237,8 @@ function makeArcher(towerIndex){
     G.waveStart=G.t;
     if(G.started) waveHorn();
     UI.wave.textContent = String(localWave());
-    G.enemiesToSpawn = Math.round(7 + (n-1)*2.6);
+    // Campaign levels have a final commander to fight with the surviving towers.
+    G.enemiesToSpawn = Math.round(7 + (n-1)*(G.level ? 2 : 2.6));
     G.spawnedThisWave = 0;
     G.nextSpawn = 0.25;
     G.waveClearT = 0;
@@ -1162,17 +1282,18 @@ function makeArcher(towerIndex){
 
   function reset(){
     beat=0;nextBeat=0;clankAt=0;
+    last=performance.now();
     G.t = 0;
     G.wave = 1;
     G.crowns = 0;
     G.gameOver = G.won = false;
     G.build=0;
+    G.boss=null; G.bosses=0; G.bossStart=0; G.logCast=0;
     aiming=false;
     UI.victory.style.display="none";
     document.querySelector(".hud").inert=!G.started;
     UI.restart.textContent=G.level?"Restart level":"Restart";
     if(G.level) UI.castleName.textContent=G.level+"/5 · "+currentCastle().name;
-    progressHud();
 
     G.enemies.length = 0;
     G.arrows.length = 0;
@@ -1219,6 +1340,7 @@ function makeArcher(towerIndex){
 
     G.aimActive = false;
     startWave(G.level || 1);
+    progressHud();
 
     setLogButtonUI();
     setOilButtonUI();
@@ -1232,7 +1354,7 @@ function showEndScreen(){
   G.gameOver = true;
   UI.buildHud.hidden=true;
   document.querySelector(".hud").inert=true;
-  document.getElementById("defeatTitle").textContent=G.level ? currentCastle().name+" fell at "+Math.floor(G.build*100)+"%" : "Game Over";
+  document.getElementById("defeatTitle").textContent=G.boss ? G.boss.commander.name+" prevailed" : G.level ? currentCastle().name+" fell at "+Math.floor(G.build*100)+"%" : "Game Over";
   UI.playAgainBtn.textContent=G.level?"Retry level":"Play Again";
 
   UI.finalScore.textContent = String(G.crowns);
@@ -1289,7 +1411,151 @@ function showEndScreen(){
     ctx.fill();
   }
 
+  // Helpers use coordinates local to each moving unit.
+  function panel(fill,points,stroke="#201e31"){
+    ctx.beginPath();
+    for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
+    ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+  }
+  function beam(x,y,u,v,size,color){
+    ctx.lineWidth=size;ctx.strokeStyle=color;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+  }
+
+  function drawLadder(e){
+    const up=e.raise*e.raise*(3-2*e.raise);
+    const length=72+up*((e.ladderH||72)-72);
+    ctx.save();
+    ctx.globalAlpha=e.fade;
+    ctx.translate((e.baseX??e.x)-34*(1-up),G.groundY-33*(1-up));
+    ctx.rotate(1.74*(1-up)-Math.atan2(19,length)*up+e.fallA*1.67);
+    for(let i=6;i<length;i+=10){
+      beam(-7,-i,7,-i,4,"#392633");
+      beam(-7,-i,7,-i,2,"#e2aa67");
+    }
+    for(const x of [-7,7]){
+      beam(x,0,x,-length,5,"#462c28");
+      beam(x,0,x,-length,3,"#bd7942");
+      beam(x-1,0,x-1,-length,1,"#ffd48a");
+      for(let i=3;i<length;i+=40)beam(x,-i,x,-i-4,4,"#505168");
+    }
+    ctx.restore();
+    drawKnight(e);
+  }
+
+  function drawRam(e){
+    const broken=e.hp/e.hpMax;
+    for(const dx of [27,47]){
+      drawKnight({...e,type:"soldier",x:e.x+dx,scale:.94,gait:(e.gait+dx/48)%1});
+    }
+    ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=e.fade;
+    fxOval(0,0,43,5,"#1915285c");
+    ctx.translate(0,12*e.fallA);
+    ctx.rotate(-e.fallA*.32);
+    for(const side of [-1,1]){
+      const x=side*24;
+      beam(x,-12,x*.78,-45,7,"#482933");
+      beam(x,-12,x*.78,-45,4,"#ce8c51");
+    }
+    beam(-33,-13,34,-13,9,"#3b2731");
+    beam(-32,-14,34,-14,4,"#aa653b");
+    const lunge=e.attack ? Math.pow(Math.cos(Math.PI*e.atkT/e.atkCd),8) : 0;
+    const dx=-10*lunge+e.fallA*12;
+    for(const side of [-1,1]) beam(side*14,-44,side*14+dx,-27,2,"#343241");
+    beam(-33+dx,-27,28+dx,-27,14,"#352432");
+    beam(-33+dx,-27,28+dx,-27,10,"#965235");
+    beam(-33+dx,-30,28+dx,-30,2,"#dc9959");
+    for(let i=-29;i<=25;i+=17)beam(i+dx,-33,i+dx,-21,4,"#555269");
+    panel("#a2a3ae",[-39+dx,-34,-29+dx,-34,-29+dx,-20,-40+dx,-20,-43+dx,-26]);
+    beam(-40+dx,-30,-40+dx,-23,2,"#ffe2a2");
+    ctx.save();ctx.translate(0,17*e.fallA);ctx.rotate(.48*e.fallA);
+    panel("#703435",[-34,-39,-21,-54,22,-54,35,-39]);
+    beam(-32,-40,33,-40,3,"#e6ab62");
+    for(let x=-21;x<25;x+=11)beam(x,-53,x*1.27,-41,3,"#322539");
+    if(broken<.67)panel("#311f2a",[-17,-54,-10,-47,-9,-51,0,-40,-4,-53]);
+    if(broken<.35)panel("#311f2a",[9,-40,14,-54,15,-47,24,-49,19,-41]);
+    ctx.restore();
+    for(const x of [-22,22]){
+      ctx.save();ctx.translate(x+Math.sign(x)*e.fallA*18,-10);
+      ctx.rotate(-e.travel/10+e.fallA*4);
+      fxOval(0,0,11,11,"#23202f");fxOval(0,0,8,8,"#86543b");
+      for(let i=0;i<3;i++){beam(-8,0,8,0,2,"#d69052");ctx.rotate(Math.PI/3);}
+      fxOval(0,0,3,3,"#bbb2a0");ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawCavalry(e){
+    ctx.save();ctx.translate(e.x,e.y);
+    ctx.globalAlpha=e.fade;
+    ctx.lineCap="round";
+    const moving=e.attack||e.stunT>0||e.state!=="alive" ? 0 : 1;
+    const phase=e.travel/62;
+    const bob=moving*2.6*Math.cos(phase*2*Math.PI);
+    fxOval(0,0,36,4,"#1b182c55");
+    ctx.translate(0,e.fallA*21);ctx.rotate(e.fallA*.48);
+    for(const leg of [0,1,2,3]){
+      const hip=leg%2?16:-16;
+      const f=(phase+[0,.47,.16,.63][leg])%1;
+      const swing=Math.max(0,(f-.36)/.64);
+      const lift=moving*12*Math.sin(swing*Math.PI)**2;
+      const hoof=hip+moving*62*(f-.18-swing+Math.sin(swing*Math.PI*2)/(2*Math.PI));
+      const knee=(hip+hoof)/2+Math.sign(hip)*(4+lift*.4);
+      const coat=leg<2?"#35222c":"#74402f";
+      beam(hip,-28+bob,knee,-14-lift*.4,7,coat);
+      beam(knee,-14-lift*.4,hoof,-3-lift,4,coat);
+      beam(hoof-4,-2-lift,hoof+2,-2-lift,4,"#221c2a");
+    }
+    ctx.translate(0,bob);
+    panel("#332132",[17,-37,31,-35,40,-18-bob,33,-22,36,-13,23,-29]);
+    fxOval(0,-31,26,12,"#572a27");
+    fxOval(-1,-33,24,9,"#a15936");
+    panel("#a45937",[-24,-27,-33,-47,-28,-56,-19,-50,-9,-34]);
+    panel("#2e1f2c",[-29,-55,-19,-53,-10,-45,-15,-45,-8,-37,-19,-40]);
+    panel("#ab6542",[-31,-53,-36,-61,-36,-52,-44,-41,-39,-36,-24,-47,-24,-53]);
+    fxOval(-40,-39,5,4,"#452432");fxOval(-34,-48,1.8,1.8,"#1b1524");
+    beam(-39,-45,-34,-40,2,"#f8cd79");
+    beam(-36,-39,-9,-43,1.6,"#40232a");
+    panel("#8b2542",[-13,-41,18,-41,17,-21,2,-15,-13,-24]);
+    beam(-12,-25,2,-18,2,"#ffcb65");beam(2,-18,16,-22,2,"#ffcb65");
+    // Draw the seat and legs separately from the rider's upper body.
+    ctx.save();ctx.beginPath();ctx.rect(-28,-92,58,54);ctx.clip();
+    drawKnight({...e,x:0,y:-19,scale:.98,type:"soldier",state:"alive",brace:1});
+    ctx.restore();
+    beam(1,-40,-7,-32,7,"#3f3747");beam(-7,-32,-4,-21,6,"#292334");
+    beam(-10,-21,-2,-21,3,"#b48b60");
+    ctx.restore();
+  }
+
+  function drawBossIntro(){
+    const age=G.t-G.bossStart;
+    if(age>2.3 || G.boss.state!=="alive")return;
+    ctx.save();
+    ctx.translate(innerWidth*.5,Math.min(111,innerHeight*.3));
+    ctx.globalAlpha=clamp((2.3-age)*2,0,1);
+    const w=Math.min(146,innerWidth*.43);
+    panel("#301929eb",[-w,-23,w,-23,w-10,0,w,23,-w,23,-w+10,0],"#ffc76e");
+    ctx.textAlign="center";ctx.fillStyle="#ffd58d";ctx.font="bold 10px system-ui";
+    ctx.fillText(G.level?"CASTLE COMPLETE  ·  BOSS ROUND":"BOSS ROUND  "+(G.bosses+1),0,-7);
+    ctx.fillStyle="#fff7ed";ctx.font="bold 19px Georgia";
+    ctx.fillText(G.boss.commander.name,0,14);ctx.restore();
+  }
+
+  function drawUnit(e){
+    if(e.type==="ladder") return drawLadder(e);
+    if(e.type==="ram") return drawRam(e);
+    if(e.type==="cavalry") return drawCavalry(e);
+    if(e.type==="boss"){
+      const aura=ctx.createRadialGradient(e.x,e.y-58,0,e.x,e.y-58,84);
+      aura.addColorStop(0,e.commander.color+"aa");aura.addColorStop(1,e.commander.color+"00");
+      fxOval(e.x,e.y-58,82,82,aura);
+    }
+    drawKnight(e);
+  }
+
   const heraldry = {
+    ladder:  ["#d6892e","#783d24"],
     scout:   ["#33695c","#193d39"],
     soldier: ["#c4403e","#712538"],
     shield:  ["#375ba2","#1b305d"],
@@ -1315,7 +1581,10 @@ function showEndScreen(){
   }
 
   function drawKnight(e){
-    const [cloth,fold] = heraldry[e.type];
+    const boss=e.commander;
+    const [cloth,fold] = boss ? [boss.color,boss.shade] : heraldry[e.type];
+    const climbing=e.climb>0 && e.state==="alive";
+    const rung=Math.sin(e.climbed*Math.PI/11);
     const heavy = e.type==="brute", guard = e.type==="shield", scout = e.type==="scout";
     const dying = e.state==="dying";
     const phase=e.gait*Math.PI*2;
@@ -1329,7 +1598,7 @@ function showEndScreen(){
     ctx.lineJoin="round";
     ctx.lineCap="round";
     if(dying) ctx.globalAlpha=e.fade;
-    ctx.fillStyle="#10162760";
+    ctx.fillStyle=climbing ? "transparent" : "#10162760";
     ctx.beginPath(); ctx.ellipse(0,0,17,3,0,0,Math.PI*2); ctx.fill();
     if(dying) ctx.rotate(e.fallA*Math.PI/2*e.fallDir);
     function shape(fill,points,border=ink){
@@ -1360,7 +1629,7 @@ function showEndScreen(){
     shape(cloth,[3,-39,10,-32,18+flutter,-14,12,-18,10,-15],null);
     ctx.restore();
     for(const side of [-1,1]){
-      const foot=knightFoot(e,side);
+      const foot=climbing ? {x:-5+side*3,lift:6+side*5*rung,angle:0} : knightFoot(e,side);
       const hipX=side, hipY=-23+dip, ankleY=-4-foot.lift;
       // Bend the knee toward the towers using two equal-length leg segments.
       const dx=foot.x-hipX, dy=ankleY-hipY;
@@ -1379,9 +1648,9 @@ function showEndScreen(){
     }
     ctx.translate(0,dip);
     ctx.rotate((e.stunT > 0 ? .13 : -.055)-lean*.13);
-    if(heavy) ctx.scale(1.22,1);
-    const steel=metal(-9,18);
-    limb(-5,-37,-12,-26,4,"#515c73");
+    if(heavy || boss) ctx.scale(1.22,1);
+    const steel=e.flash>0 ? "#fff5ce" : metal(-9,18);
+    limb(-5,-37,-12,climbing ? -41-8*rung : -26,4,"#515c73");
     shape(fold,[-6,-26,6,-26,9,-17,0,-19,-8,-17]);
     shape(cloth,[-5,-26,1,-25,-1,-16,-6,-18],null);
     shape(scout?"#754438":steel,[-5,-41,6,-41,9,-35,6,-26,-6,-26,-9,-34]);
@@ -1389,11 +1658,12 @@ function showEndScreen(){
     for(let y=-30;y<=-26;y+=3) shape(steel,[-6,y,0,y+1,6,y,7,y+3,0,y+4,-7,y+3]);
     ctx.fillStyle="#392733";ctx.fillRect(-7,-26,14,3);
     ctx.fillStyle=light;ctx.fillRect(-4,-26,4,3);
-    const hx=heavy ? 9+swing*1.5 : 4+swing*(scout ? 6 : 4)-lean*9;
-    const elbow=9+swing*2;
+    const hx=climbing ? -8 : heavy ? 9+swing*1.5 : 4+swing*(scout ? 6 : 4)-lean*9;
+    const elbow=climbing ? 0 : 9+swing*2;
+    const handY=climbing ? -39+8*rung : -23-lean*6;
     limb(6,-37,elbow,-29,5,"#414b5d");
-    limb(elbow,-29,hx,-23-lean*6,4,metal(1,12));
-    joint(hx,-23-lean*6,3,ink);
+    limb(elbow,-29,hx,handY,4,metal(1,12));
+    joint(hx,handY,3,ink);
     if(heavy) drawSpearFromHand(hx,-23-lean*6,.65,e.attack);
     shape(heavy?metal(0,14):steel,[0,-36,2,-41,9,-41,heavy?15:12,-35,6,-32,1,-33]);
     joint(6,-35,1,light);
@@ -1412,15 +1682,41 @@ function showEndScreen(){
     }else{
       shape("#c48865",[-8,-46,-3,-46,-4,-43,-8,-44],null);
     }
-    if(guard || e.type==="soldier"){
+    if(boss){
+      // A different crown silhouette, livery and shield device for each lord.
+      const peak=60+boss.crest;
+      shape("#efaf43",[-8,-50,-10,-58,-5,-55,-2,-peak,2,-55,7,-58,5,-50]);
+      joint(-2,-53,1.7,cloth);
+      limb(-7,-48,-3,-48,1.2,"#ff7247");
+      shape("#df9638",[-1,-37,5,-44,12,-42,16,-34,9,-36,5,-32]);
+      shape(cloth,[2,-37,6,-41,11,-40,12,-37,5,-35],null);
+      if(boss.crest===2 || boss.crest===4){
+        for(const sign of [-1,1])shape(light,[sign*5,-51,sign*12,-61,sign*10,-51,sign*5,-48]);
+      }
+    }
+    if(boss || guard || e.type==="soldier"){
       ctx.save();
       ctx.translate(-11-lean*3-swing*1.4,-30);
-      ctx.scale(guard?1.12:.83,guard?1.15:.87);
+      ctx.scale(boss||guard?1.12:.83,boss||guard?1.15:.87);
       shape(metal(-9,18),[-9,-10,0,-13,9,-10,8,4,4,10,0,13,-6,8,-9,1]);
       shape(cloth,[-7,-9,0,-11,7,-9,6,3,0,10,-6,4],null);
       shape(fold,[0,-11,7,-9,6,3,0,10],null);
-      shape(light,[-6,-2,0,-7,6,-2,6,1,0,-3,-6,1],null);
-      joint(0,3,1.6,light);
+      if(boss){
+        joint(0,-1,5.4,light);
+        if(boss.crest===4) joint(2,-2,4.7,fold);
+        else{
+          const points=[];
+          const count=3+boss.crest;
+          for(let i=0;i<count*2;i++){
+            const angle=i*Math.PI/count, r=i%2 ? 2.2 : 5;
+            points.push(r*Math.sin(angle),-1-r*Math.cos(angle));
+          }
+          shape(fold,points,null);
+        }
+      }else{
+        shape(light,[-6,-2,0,-7,6,-2,6,1,0,-3,-6,1],null);
+        joint(0,3,1.6,light);
+      }
       ctx.restore();
     }
     ctx.restore();
@@ -1792,6 +2088,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     e.state = "dying";
     e.attack = false;
     e.deathT = 0;
+    e.drop=G.groundY-e.y;
     e.fade = 1;
     e.deathDur = instant ? 0.55 : 0.80;
     e.fallA = 0;
@@ -1802,7 +2099,10 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       if(v) v.deaths.push({ x: e.x, y: e.y });
     }
 
-    bloodBurst(e.x, e.y-28*(e.scale||1), 0.7);
+    if(e.type==="ram"){
+      shake(3);
+      beep({noise:true,dur:.34,gain:.25});
+    }else bloodBurst(e.x, e.y-28*(e.scale||1), 0.7);
     sfxDie();
   }
 
@@ -1814,7 +2114,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
   function damageEnemy(e, amount, causeVolleyId){
     if(e.state!=="alive") return;
-    e.stunT = Math.max(e.stunT, 0.10);
+    if(e.type==="boss") e.flash=.08;
+    else e.stunT = Math.max(e.stunT, 0.10);
     e.hp -= amount;
     sfxHit();
     if(e.hp <= 0){
@@ -1830,6 +2131,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
 
     const tower = rightmostAliveTower();
     if(!tower) return;
+    G.logCast++;
     G.logCooldown = 60;
     G.logActive = true;
     G.logX = tower.x + tower.w/2 + G.logRadius*.86;
@@ -1850,7 +2152,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       const front = G.logX+G.logDepth+radius;
       for(const e of G.enemies){
         if(e.state!=="alive" || e.x-e.r>innerWidth) continue;
-        if(e.x+e.r>=previousLeft && e.x-e.r<=front) killEnemyInstant(e);
+        if(e.x+e.r>=previousLeft && e.x-e.r<=front) powerHit(e,"log");
       }
       if(G.logX-radius>innerWidth) G.logActive = false;
     }
@@ -1887,10 +2189,10 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       const rr = (G.oilR*spread)**2;
       for(const e of G.enemies){
         if(e.state!=="alive") continue;
-        const cx = e.x;
-        const cy = e.y - 18;
+        const cx = e.baseX ?? e.x;
+        const cy = G.groundY - 18;
         if(dist2(cx, cy, G.oilX, G.oilY) <= rr){
-          killEnemyInstant(e);
+          powerHit(e,"oil",dt);
         }
       }
       if(G.oilT <= 0){
@@ -1940,7 +2242,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
         sfxRockImpact();
         shake(5);
         for(const e of G.enemies){
-          if(e.state==="alive" && dist2(e.x,e.y,r.x,G.groundY)<=62*62) killEnemyInstant(e);
+          if(e.state==="alive" && dist2(e.x,e.y,r.x,G.groundY)<=62*62) powerHit(e,"rock");
         }
       }
     }
@@ -2499,10 +2801,10 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
       G.shakeT = Math.max(0, G.shakeT - dt);
       if(G.shakeT === 0) G.shakeMag = 0;
     }
-    if(G.started && aliveArchers()>0){
+    if(G.started && !G.boss && aliveArchers()>0){
       G.nextSpawn -= dt;
       if(G.spawnedThisWave < G.enemiesToSpawn && G.nextSpawn <= 0){
-        G.enemies.push(makeEnemy(G.wave));
+        G.enemies.push(makeEnemy(G.wave,waveUnit(G.spawnedThisWave)));
         G.spawnedThisWave++;
         const base = 0.75 - Math.min(0.40, (G.wave-1)*0.02);
         G.nextSpawn = base * (0.85 + Math.random()*0.3);
@@ -2514,11 +2816,11 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     updateRocks(dt);
 
     const t = rightmostAliveTower();
-    const stopX = t ? (t.x + t.w/2 + 18) : -9999;
 
     for(const e of G.enemies){
       if(e.state==="dead") continue;
       e.y = G.groundY;
+      if(e.flash>0) e.flash=Math.max(0,e.flash-dt);
 
       if(e.state==="alive"){
         if(e.stunT > 0) e.stunT = Math.max(0, e.stunT - dt);
@@ -2529,6 +2831,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         const p = clamp(e.deathT / e.deathDur, 0, 1);
         const ease = 1 - Math.pow(1-p, 3);
         e.fallA = ease;
+        e.y=G.groundY-(e.drop||0)*(1-p*p);
         e.fade = clamp(1 - p, 0, 1);
         if(e.deathT >= e.deathDur){
           e.state = "dead";
@@ -2536,6 +2839,11 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         continue;
       }
 
+      const stopX=t ? t.x+t.w/2+(reach[e.type]||18) : -Infinity;
+      if(e.anchor || (e.type==="ladder" && t?.hp>0 && e.x<=stopX)){
+        updateClimber(e,t,dt);
+        continue;
+      }
       if(e.stunT > 0){
         e.attack = false;
         continue;
@@ -2548,12 +2856,20 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         if(e.atkT <= 0){
           e.atkT = e.atkCd;
           const T = ENEMY[e.type];
-          const dmg = (2.3 + (G.wave-1)*0.11) * (T.dmgMul || 1);
+          let dmg = (2.3 + (G.wave-1)*0.11) * (T.dmgMul || 1);
+          if(e.type==="cavalry" && !e.charged){dmg*=2.5;e.charged=true;}
+          if(e.type==="ram") beep({freq:85,endFreq:35,dur:.35,gain:.35});
+          if(e.type==="boss"){
+            e.blows++;
+            dmg=e.commander.force*(e.blows%3===0 ? 1.6 : 1);
+            beep({freq:115,endFreq:38,dur:.4,gain:.38});
+          }
           damageRightmostTower(dmg);
         }
       } else {
         e.attack = false;
-        const distance=e.speed*dt;
+        const distance=Math.min(e.speed*dt,t?.hp>0 ? e.x-stopX : Infinity);
+        e.travel+=distance;
         e.x-=distance;
         e.gait=(e.gait+distance/(e.scale*e.strideLength))%1;
         e.brace=Math.max(0,e.brace-dt*9);
@@ -2592,7 +2908,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
         if(e.state!=="alive") continue;
 
         const cx = e.x;
-        const cy = e.y - 28 * (e.scale || 1.0) * 0.9;
+        const cy = e.y - (e.type==="cavalry" ? 38 : e.type==="boss" ? 30*e.scale : 25.2*e.scale);
         const rr = (e.r+6)*(e.r+6);
 
         if(dist2(ar.x, ar.y, cx, cy) <= rr){
@@ -2628,6 +2944,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     }
     G.particles = G.particles.filter(p=>p.life>0);
 
+
     // crown pops
     for(const c of G.crownPops){
       c.life -= dt;
@@ -2641,11 +2958,10 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     // cleanup
     G.enemies = G.enemies.filter(e => e.state !== "dead");
 
-    // Resolve tower damage first, so a final lethal hit cannot also award victory.
-    if(G.level && aliveArchers()>0){
-      G.build=Math.min(1,G.t/currentCastle().seconds);
-      progressHud();
-      if(G.build===1){finishCastle();return;}
+    // A lethal tower hit takes precedence over a scheduled boss or a win.
+    if(aliveArchers()>0){
+      updateRound();
+      if(G.boss || G.won) return;
     }
     const anyAlive = G.enemies.some(e=>e.state==="alive" || e.state==="dying");
     const allSpawned = (G.spawnedThisWave >= G.enemiesToSpawn);
@@ -2683,19 +2999,6 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     ctx.translate(sx, sy);
 
     drawBackground();
-    if(G.started && !G.gameOver && !G.level){
-      ctx.save();
-      ctx.textAlign="center";
-      ctx.font="bold 16px Georgia,serif";
-      const label=G.waveClearT>0?"Wave cleared!":"Wave "+G.wave+"  ·  "+fields[fieldIndex()].name;
-      ctx.globalAlpha=G.waveClearT>0?1:clamp(3-G.t+G.waveStart,0,1);
-      const width=ctx.measureText(label).width+36;
-      ctx.fillStyle="#101a32dc";ctx.beginPath();
-      ctx.roundRect(W/2-width/2,H-43,width,32,12);ctx.fill();
-      ctx.fillStyle="#ffdc99";ctx.fillText(label,W/2,H-21);
-      ctx.restore();
-    }
-
     for(const tower of G.towers) drawTower(tower);
 
     // archers
@@ -2718,14 +3021,15 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     for(const e of G.enemies){
       if(e.state==="dead") continue;
 
-      drawKnight(e);
+      drawUnit(e);
 
-      if(e.state==="alive"){
-        const bw = 40, bh = 5;
+      if(e.state==="alive" && e.type!=="boss"){
+        const bw = e.type==="ram" ? 60 : 40, bh = 5;
+        const barY=e.y-(e.type==="cavalry" ? 89 : 68*e.scale);
         ctx.fillStyle = "rgba(0,0,0,.35)";
-        ctx.fillRect(e.x - bw/2, e.y - (68*(e.scale||1)), bw, bh);
+        ctx.fillRect(e.x - bw/2, barY, bw, bh);
         ctx.fillStyle = "#ff3c3c";
-        ctx.fillRect(e.x - bw/2, e.y - (68*(e.scale||1)), bw*(Math.max(0,e.hp)/e.hpMax), bh);
+        ctx.fillRect(e.x - bw/2, barY, bw*(Math.max(0,e.hp)/e.hpMax), bh);
       }
     }
 
@@ -2806,6 +3110,8 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     }
     ctx.globalAlpha = 1;
 
+    if(G.boss && !G.gameOver) drawBossIntro();
+
     // crown pops
     for(const c of G.crownPops){
       const alpha = clamp(c.life, 0, 1);
@@ -2878,7 +3184,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     if(paused){
       document.getElementById("pauseStats").textContent =
         (G.level ? "Level "+G.level+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · " : "")+
-        fields[fieldIndex()].name+" · Wave " + localWave() +
+        fields[fieldIndex()].name+" · "+(G.boss ? G.boss.commander.name : "Wave "+localWave()) +
         " · Archers remaining " + aliveArchers();
       resume.focus();
     }else{
@@ -2950,15 +3256,20 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   // ===== Frame loop =====
   let last = performance.now();
   function frame(now){
-    const dt = clamp((now-last)/1000,0,0.033);
+    // Subdivide slower frames instead of dropping elapsed play time.
+    const elapsed = clamp((now-last)/1000,0,.5);
     last = now;
     if(paused){
       requestAnimationFrame(frame);
       return;
     }
-    G.t += dt;
-
-    if(G.started){update(dt);score();}
+    const steps=Math.max(1,Math.ceil(elapsed*60));
+    const dt=elapsed/steps;
+    for(let i=0;i<steps;i++){
+      G.t+=dt;
+      if(G.started) update(dt);
+    }
+    if(G.started) score();
     draw();
 
     requestAnimationFrame(frame);
