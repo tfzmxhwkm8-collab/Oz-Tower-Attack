@@ -239,7 +239,19 @@
   #buildHud.boss progress::-webkit-progress-value{background:linear-gradient(90deg,#c02d49,#ff8962)}
   #buildHud.boss progress::-moz-progress-bar{background:#ed544f}
   #buildHud.boss span{color:#ffb09a}
-  @media(max-width:360px){#castleName{font-size:11px}}
+  @media(max-width:390px){
+    .hud{padding-inline:6px;font-size:11px}
+    .row,.powerStack,.leftcol{gap:5px}
+    .statsSecondary{display:none}
+    .btn{padding-inline:7px;font-size:11px}
+  }
+  @media(max-width:355px){
+    #castleName{font-size:11px}
+    .statsSep{display:none}
+    .statsPrimary{display:grid;grid-template-columns:auto auto;gap:3px 5px;font-size:0}
+    .statsPrimary b,.statsPrimary span{font-size:11px}
+    .powerBtn{width:32px;height:32px}
+  }
 </style>
 </head>
 <body>
@@ -253,7 +265,7 @@
     <b data-full="Wave:" data-short="W:">Wave:</b>
     <span id="wave">1</span>
 
-    &nbsp; | &nbsp;
+    <i class="statsSep">&nbsp; | &nbsp;</i>
 
     <b data-full="Crowns:" data-short="Score:">Crowns:</b>
     <span id="crowns">0</span>
@@ -310,7 +322,7 @@
     <h2 class="title" id="wonTitle"></h2>
     <p class="sub" id="wonStats"></p>
     <div class="startRow">
-      <button id="advance" class="startBtn">Next level</button>
+      <button id="advance" class="startBtn">Next round</button>
       <button class="startBtn secondary home">Main menu</button>
     </div>
   </div>
@@ -336,17 +348,16 @@
 <div id="overlay" class="overlay">
   <div class="panel">
     <h1 class="title">Oz Tower Attack</h1>
-    <p class="sub">Guard three towers while your workers build five castles. At 100% construction, defeat the enemy commander to win the level. Keep at least one tower standing.</p>
+    <p class="sub">Defend your towers through 10 rounds. When construction reaches 100%, defeat the commander to secure the castle. Keep at least one tower standing.</p>
     <p class="sub"><b>Tap or click to shoot.</b> Aim above the approaching knights and use your powers when they close in.</p>
     <div class="startRow">
-      <button id="startBtn" class="startBtn">Castle Campaign</button>
-      <button id="endlessBtn" class="startBtn secondary">Endless</button>
+      <button id="startBtn" class="startBtn">Start campaign</button>
     </div>
-    <details><summary>Controls &amp; game modes</summary>
+    <details><summary>Controls &amp; rules</summary>
     <ul class="bullets">
-      <li>In Campaign, each completed castle brings you to a new battlefield with fresh towers. In Endless, a boss arrives every 60 seconds of play.</li>
+      <li>Each round starts with fresh towers and powers. Clear all 10 castles to win. If you lose, retry the current round.</li>
       <li>Stop ladder carriers before they reach the top or you lose the tower. Watch for cavalry charges and heavy rams.</li>
-      <li>Boss rounds replace the current wave. Powers take a chunk of boss health. Keep shooting until the red bar is empty.</li>
+      <li>The boss replaces the current wave. Powers take a chunk of boss health. Keep shooting until the red bar is empty.</li>
       <li>Enemies attack the rightmost standing tower first. Each surviving archer shoots once per volley.</li>
       <li>Arrows <b>arc</b> — aim higher to hit enemies farther back.</li>
       <li>Earn <b>1/2/3 crowns</b> per volley based on hits.</li>
@@ -707,11 +718,11 @@ function addScoreToLeaderboard(name, score){
   const G = {
     started:false,
     gameOver:false,
-    level:0,  // Level zero is the original endless mode.
+    level:1,
     build:0,
     won:false,
     bank:0,
-    boss:null, bosses:0, bossStart:0, logCast:0,
+    boss:null, bossStart:0, logCast:0,
 
     t: 0,
     wave: 1,
@@ -1033,7 +1044,7 @@ function addScoreToLeaderboard(name, score){
 
     const baseSpd = 36 + (w-1)*3.2;
     // Keep approach time within the construction deadline on wide screens.
-    const pace = G.level ? Math.max(1,(W*.81+160)/610) : 1;
+    const pace = Math.max(1,(W*.81+160)/610);
     const speed = baseSpd * pace * T.spdMul * (0.85 + Math.random()*0.25);
 
     const scale = (type==="brute") ? 2.0 : 1.0;
@@ -1083,15 +1094,35 @@ function makeArcher(towerIndex){
   };
 }
 
+  // A round pairs one construction site with its own commander.
   const castles = [
-    {name:"Meadow Keep", seconds:40},
-    {name:"Amber Hall", seconds:48},
-    {name:"Frosthold", seconds:56},
-    {name:"Stormwatch", seconds:64},
-    {name:"Moonspire", seconds:72}
+    {name:"Meadow Keep", seconds:40, roof:"#336793", commander:
+      {name:"The Briar Lord",color:"#287c5e",shade:"#103f3e",crest:0,period:1.45,force:12}},
+    {name:"Amber Hall", seconds:44, roof:"#a14332", commander:
+      {name:"The Ember Duke",color:"#bd4330",shade:"#70213e",crest:1,period:1.22,force:12}},
+    {name:"Frosthold", seconds:48, roof:"#3e6496", commander:
+      {name:"The Frost Queen",color:"#409ace",shade:"#243980",crest:2,period:1.72,force:19}},
+    {name:"Stormwatch", seconds:52, roof:"#2f506a", commander:
+      {name:"The Storm Herald",color:"#3951ae",shade:"#182353",crest:3,period:1.05,force:14}},
+    {name:"Moonspire", seconds:56, roof:"#653c83", commander:
+      {name:"The Eclipse King",color:"#994ba6",shade:"#391647",crest:4,period:1.25,force:18}},
+    {name:"Suncrest", seconds:60, roof:"#bd7032", commander:
+      {name:"The Sun Regent",color:"#cf751f",shade:"#7d331c",crest:5,period:1.08,force:16}},
+    {name:"Rosegate", seconds:64, roof:"#913658", commander:
+      {name:"The Thorn Duchess",color:"#b8326a",shade:"#59133c",crest:6,period:1.36,force:21}},
+    {name:"Aurora Keep", seconds:68, roof:"#287d83", commander:
+      {name:"The Ice Warden",color:"#279b9b",shade:"#143b61",crest:7,period:1.5,force:24}},
+    {name:"Ironcliff", seconds:72, roof:"#374560", commander:
+      {name:"The Iron Marshal",color:"#637595",shade:"#212236",crest:8,period:1.04,force:18}},
+    {name:"Crownfall", seconds:76, roof:"#942531", commander:
+      {name:"The Crimson Emperor",color:"#c62335",shade:"#481734",crest:9,period:1.18,force:22}}
   ];
   const currentCastle=()=>castles[G.level-1];
-  const localWave=()=>G.level ? G.wave-G.level+1 : G.wave;
+  // Increase the opening enemy tier every two rounds. Within a round, each
+  // additional wave still increases the tier as before.
+  const firstWave=()=>Math.ceil(G.level/2);
+  const localWave=()=>G.wave-firstWave()+1;
+  const roundLabel=()=>"Round "+G.level+"/"+castles.length;
 
   // Siege units occupy existing spawn slots. The first wave introduces all three.
   function waveUnit(slot){
@@ -1102,24 +1133,14 @@ function makeArcher(towerIndex){
     return chooseTypeForWave(G.wave);
   }
 
-  const commanders=[
-    {name:"The Briar Lord",color:"#287c5e",shade:"#103f3e",crest:0,period:1.45,force:12},
-    {name:"The Ember Duke",color:"#bd4330",shade:"#70213e",crest:1,period:1.22,force:12},
-    {name:"The Frost Queen",color:"#409ace",shade:"#243980",crest:2,period:1.72,force:19},
-    {name:"The Storm Herald",color:"#3951ae",shade:"#182353",crest:3,period:1.05,force:14},
-    {name:"The Eclipse King",color:"#994ba6",shade:"#391647",crest:4,period:1.25,force:18}
-  ];
   const reach={ladder:32,ram:48,cavalry:41,boss:38};
-  const bossDue=()=>G.level ? currentCastle().seconds : (G.bosses+1)*60;
-
   function startBoss(){
-    const rank=G.level || G.bosses+1;
-    const commander=commanders[(rank-1)%commanders.length];
+    const commander=currentCastle().commander;
     const boss=makeEnemy(G.wave,"boss");
-    const scale=1.88+.085*commander.crest;
-    const hp=Math.round((26+(G.wave-1)*1.7)*(15+rank*3));
+    const scale=1.88+.045*commander.crest;
+    const hp=Math.round((26+(G.wave-1)*1.7)*(16.5+G.level*1.5));
     const x=innerWidth-44;
-    const speed=Math.max(25,(x-rightmostAliveTower().x-50)/(10-.55*commander.crest));
+    const speed=Math.max(25,(x-rightmostAliveTower().x-50)/(10-.26*commander.crest));
     Object.assign(boss,{x,scale,speed,hp,hpMax:hp,commander,atkCd:commander.period,
       atkT:commander.period,blows:0,flash:0,strideLength:clamp(24+speed/scale*.2,25,40)});
     G.boss=boss;
@@ -1138,17 +1159,12 @@ function makeArcher(towerIndex){
   }
 
   function updateRound(){
-    if(G.level) G.build=Math.min(1,G.t/currentCastle().seconds);
-    if(!G.boss && G.t+1e-7>=bossDue()){
-      if(G.level) G.build=1;
-      startBoss();
-    }
+    G.build=Math.min(1,G.t/currentCastle().seconds);
+    if(!G.boss && G.build===1) startBoss();
     if(G.boss?.state==="dead"){
       G.boss=null;
-      G.bosses++;
-      if(G.level){finishCastle();return;}
-      crowd();
-      startWave(G.wave+1);
+      finishCastle();
+      return;
     }
     progressHud();
   }
@@ -1158,18 +1174,13 @@ function makeArcher(towerIndex){
     if(UI.buildHud.hidden!==hidden) UI.buildHud.hidden=hidden;
     if(UI.buildHud.hidden) return;
     const boss=G.boss;
-    const remaining=Math.ceil(bossDue()-G.t);
-    const pct=boss ? Math.ceil(100*Math.max(0,boss.hp)/boss.hpMax)
-      : G.level ? Math.floor(G.build*100) : Math.floor((60-remaining)*100/60);
-    const name=boss ? "Boss · "+boss.commander.name :
-      G.level ? G.level+"/5 · "+currentCastle().name :
-      G.waveClearT>0 ? "Wave cleared!" : fields[fieldIndex()].name;
-    const text=boss ? (pct ? pct+"% HP" : "Defeated") :
-      G.level ? pct+"% built" : "Boss in "+remaining+"s";
+    const pct=boss ? Math.ceil(100*Math.max(0,boss.hp)/boss.hpMax) : Math.floor(G.build*100);
+    const name=boss ? "Boss · "+boss.commander.name : roundLabel()+" · "+currentCastle().name;
+    const text=boss ? (pct ? pct+"% HP" : "Defeated") : pct+"% built";
     if(UI.castleName.textContent!==name){
       UI.castleName.textContent=name;
       UI.buildHud.classList.toggle("boss",!!boss);
-      UI.construction.setAttribute("aria-label",boss?"Boss health":G.level?"Castle construction":"Time to boss");
+      UI.construction.setAttribute("aria-label",boss?"Boss health":"Castle construction");
     }
     if(UI.buildText.textContent!==text) UI.buildText.textContent=text;
     if(UI.construction.value!==pct) UI.construction.value=pct;
@@ -1220,10 +1231,10 @@ function makeArcher(towerIndex){
     G.particles.length=G.crownPops.length=0;
     for(const a of G.archers) a.animState="idle";
     const lastLevel=G.level===castles.length;
-    document.getElementById("wonLevel").textContent=lastLevel?"All five castles complete":"Level "+G.level+" · 100% built";
+    document.getElementById("wonLevel").textContent=lastLevel?"All "+castles.length+" rounds complete":roundLabel()+" complete";
     document.getElementById("wonTitle").textContent=currentCastle().name+" stands!";
     document.getElementById("wonStats").textContent=aliveArchers()+" of 3 towers standing · "+(G.bank+G.crowns)+" campaign crowns";
-    UI.advance.textContent=lastLevel?"New campaign":"Next · "+castles[G.level].name;
+    UI.advance.textContent=lastLevel?"New campaign":"Round "+(G.level+1)+" · "+castles[G.level].name;
     UI.victory.style.display="flex";
     document.querySelector(".hud").inert=true;
     UI.advance.focus({preventScroll:true});
@@ -1238,7 +1249,7 @@ function makeArcher(towerIndex){
     if(G.started) waveHorn();
     UI.wave.textContent = String(localWave());
     // Campaign levels have a final commander to fight with the surviving towers.
-    G.enemiesToSpawn = Math.round(7 + (n-1)*(G.level ? 2 : 2.6));
+    G.enemiesToSpawn = 7 + (n-1)*2;
     G.spawnedThisWave = 0;
     G.nextSpawn = 0.25;
     G.waveClearT = 0;
@@ -1288,12 +1299,11 @@ function makeArcher(towerIndex){
     G.crowns = 0;
     G.gameOver = G.won = false;
     G.build=0;
-    G.boss=null; G.bosses=0; G.bossStart=0; G.logCast=0;
+    G.boss=null; G.bossStart=0; G.logCast=0;
     aiming=false;
     UI.victory.style.display="none";
     document.querySelector(".hud").inert=!G.started;
-    UI.restart.textContent=G.level?"Restart level":"Restart";
-    if(G.level) UI.castleName.textContent=G.level+"/5 · "+currentCastle().name;
+    UI.restart.textContent="Restart round";
 
     G.enemies.length = 0;
     G.arrows.length = 0;
@@ -1339,7 +1349,7 @@ function makeArcher(towerIndex){
     UI.high.textContent = String(G.highScore);
 
     G.aimActive = false;
-    startWave(G.level || 1);
+    startWave(firstWave());
     progressHud();
 
     setLogButtonUI();
@@ -1354,8 +1364,8 @@ function showEndScreen(){
   G.gameOver = true;
   UI.buildHud.hidden=true;
   document.querySelector(".hud").inert=true;
-  document.getElementById("defeatTitle").textContent=G.boss ? G.boss.commander.name+" prevailed" : G.level ? currentCastle().name+" fell at "+Math.floor(G.build*100)+"%" : "Game Over";
-  UI.playAgainBtn.textContent=G.level?"Retry level":"Play Again";
+  document.getElementById("defeatTitle").textContent=G.boss ? G.boss.commander.name+" prevailed" : currentCastle().name+" fell at "+Math.floor(G.build*100)+"%";
+  UI.playAgainBtn.textContent="Retry round "+G.level;
 
   UI.finalScore.textContent = String(G.crowns);
 
@@ -1537,7 +1547,7 @@ function showEndScreen(){
     const w=Math.min(146,innerWidth*.43);
     panel("#301929eb",[-w,-23,w,-23,w-10,0,w,23,-w,23,-w+10,0],"#ffc76e");
     ctx.textAlign="center";ctx.fillStyle="#ffd58d";ctx.font="bold 10px system-ui";
-    ctx.fillText(G.level?"CASTLE COMPLETE  ·  BOSS ROUND":"BOSS ROUND  "+(G.bosses+1),0,-7);
+    ctx.fillText(G.level===castles.length?"FINAL COMMANDER":"CASTLE COMPLETE  ·  BOSS",0,-7);
     ctx.fillStyle="#fff7ed";ctx.font="bold 19px Georgia";
     ctx.fillText(G.boss.commander.name,0,14);ctx.restore();
   }
@@ -1690,7 +1700,7 @@ function showEndScreen(){
       limb(-7,-48,-3,-48,1.2,"#ff7247");
       shape("#df9638",[-1,-37,5,-44,12,-42,16,-34,9,-36,5,-32]);
       shape(cloth,[2,-37,6,-41,11,-40,12,-37,5,-35],null);
-      if(boss.crest===2 || boss.crest===4){
+      if([2,4,7,9].includes(boss.crest)){
         for(const sign of [-1,1])shape(light,[sign*5,-51,sign*12,-61,sign*10,-51,sign*5,-48]);
       }
     }
@@ -1704,7 +1714,16 @@ function showEndScreen(){
       if(boss){
         joint(0,-1,5.4,light);
         if(boss.crest===4) joint(2,-2,4.7,fold);
-        else{
+        else if(boss.crest>=5){
+          const badges=[
+            [-4,0,0,-5,4,0,0,4],
+            [-5,-4,0,-1,5,-4,3,1,0,4,-3,1],
+            [-5,2,-2,-4,0,-1,2,-4,5,2],
+            [-4,-4,4,-4,4,-2,1,-2,1,2,4,2,4,3,-4,3,-4,2,-1,2,-1,-2,-4,-2],
+            [-4,2,-5,-4,-2,-1,0,-5,2,-1,5,-4,4,2]
+          ];
+          shape(fold,badges[boss.crest-5],null);
+        }else{
           const points=[];
           const count=3+boss.crest;
           for(let i=0;i<count*2;i++){
@@ -2258,13 +2277,18 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     ["Autumn Forest","#534676 #f99260 #ffda87","#a26465 #ce8060 #ffe3ac","#c87637 #a24427 #602d32","#b56b36 #6d4032 #302530"],
     ["Snowy Peaks","#426e9c #a8d4ed #f7faff","#6887aa #92aec7 #faffff","#a3bdd1 #627fa1 #304866","#f4fbff #afcde2 #6786ac"],
     ["Storm Pass","#19273e #505d72 #a4b6ba","#495675 #657697 #aabdd1","#526579 #354960 #1d3042","#567073 #364656 #172338"],
-    ["Night Siege","#090f2c #233567 #736998","#363966 #535686 #899ac2","#30395a #1c284c #101931","#34405c #232940 #0e1326"]
+    ["Night Siege","#090f2c #233567 #736998","#363966 #535686 #899ac2","#30395a #1c284c #101931","#34405c #232940 #0e1326"],
+    ["Golden Vale","#437b96 #ffc86d #ffecc4","#aa7770 #da9d73 #ffddb7","#aa9f54 #76693d #494433","#dba952 #96633c #49312b"],
+    ["Blossom Woods","#9465a6 #ed9fc2 #ffdcba","#966c96 #bd8bad #fff1d8","#b25d82 #713456 #432541","#bc687c #773a59 #392039"],
+    ["Northern Lights","#071d44 #216573 #9de2c2","#315078 #6385ad #c0fff8","#397f95 #245170 #173052","#e5faff #81b9ca #375f80"],
+    ["Thunder Ridge","#241938 #6c4a64 #ed9378","#524968 #93657a #f3b5a2","#553b59 #392943 #251e36","#846073 #483249 #241b34"],
+    ["Blood Moon","#160e2b #642a4b #e05146","#562341 #8e3953 #dc6a5b","#4d243c #32182c #1b1021","#663247 #341b2d #140e20"]
   ].map(([name,sky,peaks,hills,ground])=>({name,sky:sky.split(" "),peaks:peaks.split(" "),hills:hills.split(" "),ground:ground.split(" ")}));
-  const fieldIndex=()=> G.level ? G.level-1 : (G.wave-1)%fields.length;
+  const fieldIndex=()=>G.level-1;
 
   // A distant building site on the ridge, separate from the three playable towers.
   function drawCastle(){
-    const level=G.level, p=G.build, w=innerWidth, h=innerHeight;
+    const level=Math.min(5,G.level), p=G.build, w=innerWidth, h=innerHeight;
     const time=G.gameOver&&!G.won ? p*currentCastle().seconds : G.t;
     const span=46+level*7, keep=60+level*12;
     const above=G.groundY-G.towers[0].maxH-92;
@@ -2274,8 +2298,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     const scale=Math.max(.2,Math.min(1.55,(base-72)/186,(w-left-18)/220));
     const center=Math.max(w*.145,left+scale*109);
     const ink="#29304a", trim="#f9ce78";
-    const roof=["#336793","#a14332","#3e6496","#2f506a","#653c83"][level-1];
-    const night=level===5;
+    const roof=currentCastle().roof;
+    const night=[5,8,10].includes(G.level);
     function rect(color,x,y,width,height){
       ctx.fillStyle=color;ctx.fillRect(x,y,width,height);
     }
@@ -2325,7 +2349,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       line(ink,1.6,x,y,x,y-size);
       fxOval(x,y-size,1.7,1.7,trim);
       const wave=Math.sin(time*4+x)*2;
-      poly("#b33040",x,y-size+1,x+8,y-size+2,x+17,y-size+wave,x+13,y-size+5,
+      poly(G.level>5 ? roof : "#b33040",x,y-size+1,x+8,y-size+2,x+17,y-size+wave,x+13,y-size+5,
            x+16,y-size+9+wave,x+7,y-size+10,x,y-size+9);
       rect(trim,x+3,y-size+3,2,5);
     }
@@ -2405,7 +2429,15 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       turret(sign*32,19,keep-16,stage(.38,.89),true);
     }
     const keepW=34+level*3;
-    turret(0,keepW,keep,main,level>=4);
+    if(G.level>=6) for(const side of [-1,1]){
+      turret(side*52,16,74+4*(G.level-6),stage(.52,.93),G.level%2===0);
+    }
+    turret(0,keepW,keep,main,level>=4 && G.level!==7 && G.level!==9);
+    if(G.level>=7 && main>.84){
+      const emblem=stage(.93,1);
+      fxOval(0,-keep+16,9*emblem,9*emblem,ink);
+      fxOval(0,-keep+16,6*emblem,6*emblem,trim);
+    }
     const y=-4-wall*wallH;
     rect(night?"#61648b":"#a39fae",-span,y,span*2,-y-3);
     for(let j=-5;j>y;j-=6){
@@ -2425,7 +2457,8 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       }
     }
     for(const side of [-1,1]) turret(side*span,23+level,sideH,sides,level>=2);
-    if(level===5) for(const side of [-1,1]) turret(side*53,14,51,stage(.65,.98),true);
+    if(level===5) for(const side of [-1,1]) turret(side*53,14,51,stage(.65,.98),G.level<=5);
+    if(G.level>=8) for(const side of [-1,1]) turret(side*26,14,50+(G.level-8)*9,stage(.67,.98),true);
 
     if(p<1){
       if(wall<1){
@@ -2446,8 +2479,14 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
   }
 
   function atmosphere(){
-    const n=fieldIndex(), w=innerWidth, h=G.groundY, t=G.t;
+    const n=fieldIndex()%5, w=innerWidth, h=G.groundY, t=G.t;
     ctx.save();
+    if(G.level===6 || G.level===10){
+      for(let i=0;i<w*.055;i++){
+        const age=(i*.619+t*.24)%1;
+        fxOval((i*179+Math.sin(t+i)*12+w)%w,h*(1-age*.65),1.5,1.5,G.level===6?"#fff5bb":"#ff7048");
+      }
+    }
     if(n===4){
       for(let x=w*.32;x<w;x+=114){
         const y=h-47, flicker=Math.sin(t*15+x);
@@ -2486,7 +2525,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
         if(n===2) fxOval(x,y,1+i%3*.5,1+i%3*.5,"#fff");
         else{
           ctx.save();ctx.translate(x,y);ctx.rotate(t*2+i);
-          fxOval(0,0,4,1.8,i%2?"#ffce57":"#e96a26");ctx.restore();
+          fxOval(0,0,4,1.8,G.level===7?"#ffd6ef":i%2?"#ffce57":"#e96a26");ctx.restore();
         }
       }
     }
@@ -2504,12 +2543,12 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
       paintValley(brush);
     }
     ctx.drawImage(landscape,0,0,innerWidth,innerHeight);
-    if(G.level) drawCastle();
+    if(G.started) drawCastle();
     atmosphere();
   }
   function paintValley(c){
     const w=innerWidth, h=innerHeight, floor=G.groundY;
-    const n=fieldIndex(), field=fields[n];
+    const n=fieldIndex()%5, field=fields[fieldIndex()];
     let seed = 42;
     const scatter = () => (seed = seed*16807 % 2147483647)/2147483647;
     function gradient(y,end,colors){
@@ -2533,10 +2572,17 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
     light.addColorStop(1,"#ffcf8000");
     c.fillStyle=light;
     c.fillRect(0,0,w,h);
-    c.fillStyle=n===4?"#e6edff":"#fff5c6";
+    c.fillStyle=G.level===10?"#ff795d":n===4?"#e6edff":"#fff5c6";
     c.beginPath(); c.arc(sx,sy,r,0,Math.PI*2); c.fill();
     }
-    if(n===4) for(let i=0;i<120;i++){
+    if(G.level===8){
+      for(let x=0;x<w;x+=2){
+        const y=floor*(.24+.065*Math.sin(x/88)+.03*Math.cos(x/43));
+        c.fillStyle=gradient(y-110,y,["#2fe3bb00","#78ffd044","#65ffc89c"]);
+        c.fillRect(x,y-110,2,110);
+      }
+    }
+    if(n===4 || G.level===8) for(let i=0;i<120;i++){
       c.fillStyle="#fff3c88a";
       const size=.6+scatter()*1.5;
       c.fillRect(scatter()*w,scatter()*floor*.51,size,size);
@@ -2565,7 +2611,7 @@ function drawArcherOnTower(x, y, archer, aimX, aimY){
               const top=y-height*.7-10*scatter();
               c.fillStyle="#652f28";
               c.fillRect(x-2,top,4,y-top+3);
-              const colors=layer===1?["#ad4325","#d86a29","#efa13c"]:["#742b28","#9d3624","#cf5721"];
+              const colors=G.level===7?["#994560","#cc688b","#ffadc5"]:layer===1?["#ad4325","#d86a29","#efa13c"]:["#742b28","#9d3624","#cf5721"];
               for(let k=0;k<12;k++){
                 c.fillStyle=colors[Math.floor(k/4)];
                 c.beginPath();
@@ -3183,7 +3229,7 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     menu.style.display = paused ? "flex" : "none";
     if(paused){
       document.getElementById("pauseStats").textContent =
-        (G.level ? "Level "+G.level+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · " : "")+
+        roundLabel()+" · "+currentCastle().name+" · "+Math.floor(G.build*100)+"% built · "+
         fields[fieldIndex()].name+" · "+(G.boss ? G.boss.commander.name : "Wave "+localWave()) +
         " · Archers remaining " + aliveArchers();
       resume.focus();
@@ -3220,21 +3266,20 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
     if(e.key==="3") activateRocks();
   }, {passive:false});
 
-  function startGame(level){
+  function startGame(){
     ensureAudio();
     if(audio.ctx?.state==="suspended") audio.ctx.resume().catch(()=>{});
-    G.level=level;
+    G.level=1;
     G.bank=0;
     G.started=true;
     UI.overlay.style.display="none";
     ignoreInputUntil=performance.now()+150;
     reset();
   }
-  UI.startBtn.onclick=()=>startGame(1);
-  document.getElementById("endlessBtn").onclick=()=>startGame(0);
+  UI.startBtn.onclick=startGame;
   UI.advance.onclick=()=>{
     if(!G.won) return;
-    if(G.level===castles.length){startGame(1);return;}
+    if(G.level===castles.length){startGame();return;}
     G.bank+=G.crowns;
     G.level++;
     ignoreInputUntil=performance.now()+150;
@@ -3247,7 +3292,8 @@ for(const a of G.archers) a.cooldown = Math.max(0, a.cooldown - dt);
   document.querySelectorAll(".home").forEach(button=>button.onclick=()=>{
     if(paused) setPaused(false);
     G.started=false;
-    G.level=G.bank=0;
+    G.level=1;
+    G.bank=0;
     reset();
     UI.overlay.style.display="flex";
     UI.startBtn.focus({preventScroll:true});
